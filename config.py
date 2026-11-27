@@ -5,7 +5,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 
 def _load_dotenv_fallback(env_path: Path) -> None:
-    """Загружает переменные из .env, если установлен python-dotenv или через встроенный парсер."""
+    """Загружает переменные из .env через python-dotenv или встроенный парсер."""
     try:
         from dotenv import load_dotenv  # type: ignore
         load_dotenv(env_path)
@@ -39,6 +39,7 @@ class Config:
     API_BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8000/api/v1")
     API_TOKEN = os.environ.get("API_TOKEN", "")
     API_TIMEOUT = int(os.environ.get("API_TIMEOUT", "10"))
+    SCHEDULE_SOURCE = os.environ.get("SCHEDULE_SOURCE", "mock")
 
     # Логирование
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO")
