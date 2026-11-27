@@ -1,0 +1,5 @@
+Flask
+requests
+python-dotenv
+
+python -m pip install -r requirements.txt
