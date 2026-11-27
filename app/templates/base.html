@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Информационный терминал{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="kiosk-shell">
+    <header class="kiosk-header">
+      <div class="clinic-brand">
+        <span class="brand-badge">+</span>
+        <div>
+          <div class="clinic-name">Городская поликлиника</div>
+          <div class="clinic-sub">Терминал самостоятельной записи пациентов</div>
+        </div>
+      </div>
+      <div class="kiosk-clock" aria-label="Текущие дата и время">
+        <div class="clock-time">{{ current_time or "12:00" }}</div>
+        <div class="clock-date">{{ current_date or "" }}</div>
+      </div>
+    </header>
+
+    <main class="kiosk-main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="kiosk-footer">
+      <span>Этап 1: Базовая сборка приложения «Инфомат»</span>
+      <span>Сенсорный режим</span>
+    </footer>
+  </div>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Информационный терминал — Главное меню{% endblock %}
+
+{% block content %}
+<section class="welcome-panel">
+  <h1>Информационный терминал</h1>
+  <p class="subtitle">Выберите необходимое действие</p>
+
+  <div class="action-grid" role="navigation" aria-label="Основные разделы терминала">
+    <button type="button" class="action-card primary" data-section="Расписание врачей">
+      <span class="card-icon" aria-hidden="true">📅</span>
+      <span class="card-title">Расписание врачей</span>
+      <span class="card-desc">Просмотр свободных дат и времени приёма</span>
+    </button>
+
+    <button type="button" class="action-card primary" data-section="Записаться на приём">
+      <span class="card-icon" aria-hidden="true">🗓️</span>
+      <span class="card-title">Записаться на приём</span>
+      <span class="card-desc">Выбор специалиста и оформление талона</span>
+    </button>
+
+    <button type="button" class="action-card warning" data-section="Отменить запись">
+      <span class="card-icon" aria-hidden="true">✖</span>
+      <span class="card-title">Отменить запись</span>
+      <span class="card-desc">Отмена ранее оформленного приёма</span>
+    </button>
+
+    <button type="button" class="action-card info" data-section="Информация">
+      <span class="card-icon" aria-hidden="true">ℹ️</span>
+      <span class="card-title">Информация</span>
+      <span class="card-desc">Режим работы, контакты и правила записи</span>
+    </button>
+  </div>
+
+  <div id="stage-notice" class="stage-notice" hidden role="status" aria-live="polite">
+    <div class="notice-text" id="stage-notice-text"></div>
+    <button type="button" class="notice-close" id="stage-notice-close">Понятно</button>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const noticeBox = document.getElementById("stage-notice");
+    const noticeText = document.getElementById("stage-notice-text");
+    const closeBtn = document.getElementById("stage-notice-close");
+
+    document.querySelectorAll(".action-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sectionName = btn.getAttribute("data-section");
+        noticeText.textContent =
+          "Раздел «" + sectionName + "» подготовлен на главном экране (Этап 1) и будет реализован на следующих этапах разработки.";
+        noticeBox.hidden = false;
+      });
+    });
+
+    closeBtn.addEventListener("click", () => {
+      noticeBox.hidden = true;
+    });
+  })();
+</script>
+{% endblock %}
