@@ -1,0 +1,476 @@
+{% extends "base.html" %}
+
+{% block title %}Расписание врачей — Информационный терминал{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/schedule.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="schedule-screen" aria-labelledby="schedule-page-title">
+  <!-- Верхняя панель навигации раздела -->
+  <div class="schedule-topbar">
+    <a href="{{ url_for('main.index') }}" class="btn-back" id="btn-back-home">
+      <span aria-hidden="true">←</span>
+      <span>Назад</span>
+    </a>
+
+    <div class="schedule-title-wrap">
+      <h1 id="schedule-page-title">Расписание врачей</h1>
+      <p class="screen-subtitle">Чёткий выбор за три шага: специалист, дата и время приёма</p>
+    </div>
+
+    <!-- Инструмент проверки устойчивости (Этап 3 / Тестирование ошибок API) -->
+    <button
+      type="button"
+      class="btn-demo-error"
+      id="toggle-error-demo"
+      aria-pressed="false"
+      title="Смоделировать ошибку ответа внешнего API"
+    >
+      Тест ошибки API
+    </button>
+  </div>
+
+  <!-- Индикатор 3 шагов сценария по брендбуку -->
+  <ol class="steps-indicator" aria-label="Этапы выбора приёма">
+    <li class="step-pill is-active" id="step-pill-1">
+      <span class="step-num tabular-nums">1</span>
+      <span class="step-label">Специалист</span>
+    </li>
+    <li class="step-pill" id="step-pill-2">
+      <span class="step-num tabular-nums">2</span>
+      <span class="step-label">Дата приёма</span>
+    </li>
+    <li class="step-pill" id="step-pill-3">
+      <span class="step-num tabular-nums">3</span>
+      <span class="step-label">Свободное время</span>
+    </li>
+  </ol>
+
+  <!-- Блок ошибки получения расписания -->
+  <div class="state-card is-error" id="schedule-error-box" hidden role="alert">
+    <div class="state-icon is-error" aria-hidden="true">✕</div>
+    <div class="state-content">
+      <h2>Не удалось загрузить расписание</h2>
+      <p id="schedule-error-message">Сервис расписания временно недоступен. Попробуйте обновить данные.</p>
+    </div>
+    <button type="button" class="btn-retry" id="btn-retry-load">Повторить попытку</button>
+  </div>
+
+  <!-- Индикатор загрузки данных -->
+  <div class="state-card is-loading" id="schedule-loading-box" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <div class="state-content">
+      <h2>Загрузка расписания…</h2>
+      <p>Получаем актуальные данные о приёмах врачей</p>
+    </div>
+  </div>
+
+  <!-- Основной контент расписания -->
+  <div class="schedule-workspace" id="schedule-workspace" hidden>
+    <!-- Шаг 1: Выбор специализации и врача -->
+    <section class="workspace-card" aria-labelledby="step-1-heading">
+      <div class="card-section-header">
+        <span class="step-badge tabular-nums">Шаг 1</span>
+        <h2 id="step-1-heading">Выберите специализацию и врача</h2>
+      </div>
+
+      <div class="specialty-chips" id="specialty-chips" role="tablist" aria-label="Фильтр по специализации"></div>
+
+      <div class="doctors-grid" id="doctors-grid" role="list"></div>
+    </section>
+
+    <!-- Шаги 2 и 3: Выбор даты и свободного времени -->
+    <section class="workspace-card" id="slots-workspace" aria-labelledby="step-2-heading" hidden>
+      <div class="selected-doctor-banner" id="selected-doctor-banner"></div>
+
+      <div class="step-block">
+        <div class="card-section-header">
+          <span class="step-badge tabular-nums">Шаг 2</span>
+          <h2 id="step-2-heading">Выберите дату приёма</h2>
+        </div>
+        <div class="dates-grid" id="dates-grid" role="group" aria-label="Доступные даты приёма"></div>
+      </div>
+
+      <div class="step-block">
+        <div class="card-section-header">
+          <span class="step-badge tabular-nums">Шаг 3</span>
+          <h2 id="step-3-heading">Выберите свободное время</h2>
+        </div>
+
+        <!-- Индикатор загрузки слотов конкретного врача -->
+        <div class="inline-loader" id="slots-loader" hidden>
+          <span class="spinner-sm" aria-hidden="true"></span>
+          <span>Загружаем свободные талоны врача…</span>
+        </div>
+
+        <!-- Сообщение, если свободных приёмов нет -->
+        <div class="empty-slots-box" id="empty-slots-box" hidden role="status">
+          <div class="empty-icon" aria-hidden="true">i</div>
+          <div>
+            <div class="empty-title">Свободных приёмов нет</div>
+            <div class="empty-desc" id="empty-slots-desc">
+              На выбранную дату все талоны заняты. Выберите другую дату или другого специалиста.
+            </div>
+          </div>
+        </div>
+
+        <!-- Сетка свободных слотов времени -->
+        <div class="time-slots-grid" id="time-slots-grid" role="group" aria-label="Свободное время приёма"></div>
+      </div>
+
+      <!-- Итоговая панель выбранного времени (переход к Этапу 4) -->
+      <div class="selection-summary" id="selection-summary" hidden>
+        <div class="summary-details">
+          <span class="summary-tag">Выбранный талон</span>
+          <div class="summary-main" id="summary-main-text"></div>
+          <div class="summary-sub" id="summary-sub-text"></div>
+        </div>
+        <button type="button" class="btn-confirm-slot" id="btn-proceed-booking">
+          Продолжить запись →
+        </button>
+      </div>
+
+      <div class="stage4-placeholder" id="stage4-placeholder" hidden role="status" aria-live="polite"></div>
+    </section>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const state = {
+      specialty: "all",
+      doctors: [],
+      specialties: [],
+      selectedDoctorId: null,
+      selectedDoctorData: null,
+      selectedDateIso: null,
+      selectedSlot: null,
+      simulateError: false,
+    };
+
+    // Элементы интерфейса
+    const loadingBox = document.getElementById("schedule-loading-box");
+    const errorBox = document.getElementById("schedule-error-box");
+    const errorMsgEl = document.getElementById("schedule-error-message");
+    const retryBtn = document.getElementById("btn-retry-load");
+    const demoErrorBtn = document.getElementById("toggle-error-demo");
+
+    const workspace = document.getElementById("schedule-workspace");
+    const specialtyChipsEl = document.getElementById("specialty-chips");
+    const doctorsGridEl = document.getElementById("doctors-grid");
+
+    const slotsWorkspace = document.getElementById("slots-workspace");
+    const doctorBannerEl = document.getElementById("selected-doctor-banner");
+    const datesGridEl = document.getElementById("dates-grid");
+    const slotsLoaderEl = document.getElementById("slots-loader");
+    const emptySlotsBox = document.getElementById("empty-slots-box");
+    const emptySlotsDesc = document.getElementById("empty-slots-desc");
+    const timeSlotsGridEl = document.getElementById("time-slots-grid");
+
+    const selectionSummaryEl = document.getElementById("selection-summary");
+    const summaryMainEl = document.getElementById("summary-main-text");
+    const summarySubEl = document.getElementById("summary-sub-text");
+    const proceedBtn = document.getElementById("btn-proceed-booking");
+    const stage4PlaceholderEl = document.getElementById("stage4-placeholder");
+
+    const stepPill1 = document.getElementById("step-pill-1");
+    const stepPill2 = document.getElementById("step-pill-2");
+    const stepPill3 = document.getElementById("step-pill-3");
+
+    function updateStepPills() {
+      stepPill1.classList.toggle("is-done", Boolean(state.selectedDoctorId));
+      stepPill2.classList.toggle("is-active", Boolean(state.selectedDoctorId));
+      stepPill2.classList.toggle("is-done", Boolean(state.selectedDateIso));
+      stepPill3.classList.toggle("is-active", Boolean(state.selectedDateIso));
+      stepPill3.classList.toggle("is-done", Boolean(state.selectedSlot));
+    }
+
+    function showError(message) {
+      loadingBox.hidden = true;
+      workspace.hidden = true;
+      errorMsgEl.textContent = message;
+      errorBox.hidden = false;
+    }
+
+    async function loadDoctorsCatalog() {
+      errorBox.hidden = true;
+      loadingBox.hidden = false;
+      workspace.hidden = true;
+
+      const params = new URLSearchParams({
+        specialty: state.specialty,
+        simulate_error: state.simulateError ? "1" : "0",
+      });
+
+      try {
+        const response = await fetch("/api/schedule?" + params.toString());
+        const payload = await response.json();
+
+        if (!response.ok || payload.status !== "ok") {
+          throw new Error(payload.message || "Ошибка при обращении к серверу расписания.");
+        }
+
+        state.specialties = payload.specialties || [];
+        state.doctors = payload.doctors || [];
+
+        loadingBox.hidden = true;
+        workspace.hidden = false;
+
+        renderSpecialties();
+        renderDoctors();
+      } catch (err) {
+        showError(err.message || "Не удалось получить расписание. Проверьте подключение к сети.");
+      }
+    }
+
+    function renderSpecialties() {
+      specialtyChipsEl.innerHTML = "";
+      state.specialties.forEach((spec) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip-btn" + (spec.id === state.specialty ? " is-selected" : "");
+        btn.textContent = spec.name;
+        btn.setAttribute("aria-pressed", spec.id === state.specialty ? "true" : "false");
+        btn.addEventListener("click", () => {
+          if (state.specialty === spec.id) return;
+          state.specialty = spec.id;
+          state.selectedDoctorId = null;
+          state.selectedDoctorData = null;
+          state.selectedDateIso = null;
+          state.selectedSlot = null;
+          slotsWorkspace.hidden = true;
+          updateStepPills();
+          loadDoctorsCatalog();
+        });
+        specialtyChipsEl.appendChild(btn);
+      });
+    }
+
+    function renderDoctors() {
+      doctorsGridEl.innerHTML = "";
+
+      if (state.doctors.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-slots-box";
+        empty.innerHTML =
+          '<div class="empty-icon" aria-hidden="true">i</div>' +
+          '<div><div class="empty-title">Врачи не найдены</div>' +
+          '<div class="empty-desc">По выбранной специализации нет доступных специалистов.</div></div>';
+        doctorsGridEl.appendChild(empty);
+        return;
+      }
+
+      state.doctors.forEach((doc) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        const isSelected = doc.id === state.selectedDoctorId;
+        card.className = "doctor-card" + (isSelected ? " is-selected" : "");
+        card.setAttribute("aria-pressed", isSelected ? "true" : "false");
+
+        const availabilityHtml =
+          doc.total_free_slots > 0
+            ? `<span class="badge-available">Свободно талонов: <strong class="tabular-nums">${doc.total_free_slots}</strong></span>`
+            : `<span class="badge-unavailable">Нет свободных талонов</span>`;
+
+        const nextDateText = doc.next_available_date
+          ? `Ближайший приём: ${doc.next_available_date}`
+          : "Запись временно закрыта";
+
+        card.innerHTML = `
+          <div class="doctor-card-top">
+            <span class="doctor-specialty">${doc.specialty_name}</span>
+            ${availabilityHtml}
+          </div>
+          <div class="doctor-name">${doc.full_name}</div>
+          <div class="doctor-meta">
+            <span>${doc.cabinet}</span>
+            <span>•</span>
+            <span>${nextDateText}</span>
+          </div>
+        `;
+
+        card.addEventListener("click", () => selectDoctor(doc.id));
+        doctorsGridEl.appendChild(card);
+      });
+    }
+
+    async function selectDoctor(doctorId) {
+      state.selectedDoctorId = doctorId;
+      state.selectedDateIso = null;
+      state.selectedSlot = null;
+      selectionSummaryEl.hidden = true;
+      stage4PlaceholderEl.hidden = true;
+
+      renderDoctors();
+      updateStepPills();
+
+      slotsWorkspace.hidden = false;
+      slotsLoaderEl.hidden = false;
+      datesGridEl.innerHTML = "";
+      timeSlotsGridEl.innerHTML = "";
+      emptySlotsBox.hidden = true;
+
+      const params = new URLSearchParams({
+        simulate_error: state.simulateError ? "1" : "0",
+      });
+
+      try {
+        const response = await fetch(`/api/schedule/${encodeURIComponent(doctorId)}?` + params.toString());
+        const payload = await response.json();
+
+        if (!response.ok || payload.status !== "ok") {
+          throw new Error(payload.message || "Не удалось загрузить расписание выбранного врача.");
+        }
+
+        slotsLoaderEl.hidden = true;
+        state.selectedDoctorData = payload.doctor;
+
+        doctorBannerEl.innerHTML = `
+          <div>
+            <div class="banner-label">Выбранный специалист</div>
+            <div class="banner-doctor">${payload.doctor.full_name}</div>
+            <div class="banner-meta">${payload.doctor.specialty_name} • ${payload.doctor.cabinet} (${payload.doctor.area})</div>
+          </div>
+        `;
+
+        renderDates(payload.doctor);
+        slotsWorkspace.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        slotsLoaderEl.hidden = true;
+        showError(err.message || "Ошибка при загрузке слотов врача.");
+      }
+    }
+
+    function renderDates(doctor) {
+      datesGridEl.innerHTML = "";
+      const dates = doctor.dates || [];
+
+      if (dates.length === 0) {
+        emptySlotsDesc.textContent = "У выбранного врача отсутствует расписание на ближайшие дни.";
+        emptySlotsBox.hidden = false;
+        return;
+      }
+
+      // Автоматически выбираем первую дату (или первую дату со свободными слотами)
+      let defaultDateIso = dates[0].iso;
+      for (const d of dates) {
+        if ((doctor.slots_by_date[d.iso] || []).length > 0) {
+          defaultDateIso = d.iso;
+          break;
+        }
+      }
+
+      dates.forEach((d) => {
+        const freeCount = (doctor.slots_by_date[d.iso] || []).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "date-card" + (freeCount === 0 ? " is-empty" : "");
+        btn.dataset.iso = d.iso;
+
+        btn.innerHTML = `
+          <span class="date-weekday">${d.weekday}</span>
+          <span class="date-value tabular-nums">${d.human_date}</span>
+          <span class="date-count tabular-nums">${freeCount > 0 ? freeCount + " мест" : "Нет мест"}</span>
+        `;
+
+        btn.addEventListener("click", () => selectDate(d.iso));
+        datesGridEl.appendChild(btn);
+      });
+
+      selectDate(defaultDateIso);
+    }
+
+    function selectDate(dateIso) {
+      state.selectedDateIso = dateIso;
+      state.selectedSlot = null;
+      selectionSummaryEl.hidden = true;
+      stage4PlaceholderEl.hidden = true;
+
+      datesGridEl.querySelectorAll(".date-card").forEach((el) => {
+        const active = el.dataset.iso === dateIso;
+        el.classList.toggle("is-selected", active);
+        el.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+
+      updateStepPills();
+      renderTimeSlots();
+    }
+
+    function renderTimeSlots() {
+      timeSlotsGridEl.innerHTML = "";
+      const doctor = state.selectedDoctorData;
+      if (!doctor || !state.selectedDateIso) return;
+
+      const slots = doctor.slots_by_date[state.selectedDateIso] || [];
+      if (slots.length === 0) {
+        emptySlotsDesc.textContent =
+          "На выбранную дату свободных приёмов нет. Пожалуйста, выберите другую дату или другого врача.";
+        emptySlotsBox.hidden = false;
+        return;
+      }
+
+      emptySlotsBox.hidden = true;
+      slots.forEach((slotTime) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-btn tabular-nums" + (state.selectedSlot === slotTime ? " is-selected" : "");
+        btn.textContent = slotTime;
+        btn.setAttribute("aria-pressed", state.selectedSlot === slotTime ? "true" : "false");
+
+        btn.addEventListener("click", () => selectSlot(slotTime));
+        timeSlotsGridEl.appendChild(btn);
+      });
+    }
+
+    function selectSlot(slotTime) {
+      state.selectedSlot = slotTime;
+      stage4PlaceholderEl.hidden = true;
+
+      timeSlotsGridEl.querySelectorAll(".slot-btn").forEach((btn) => {
+        const active = btn.textContent === slotTime;
+        btn.classList.toggle("is-selected", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+
+      updateStepPills();
+
+      const doctor = state.selectedDoctorData;
+      const dateObj = (doctor.dates || []).find((d) => d.iso === state.selectedDateIso);
+      const formattedDate = dateObj ? `${dateObj.human_date} (${dateObj.weekday})` : state.selectedDateIso;
+
+      summaryMainEl.textContent = `${formattedDate} в ${slotTime} — ${doctor.full_name}`;
+      summarySubEl.textContent = `${doctor.specialty_name} • ${doctor.cabinet}`;
+      selectionSummaryEl.hidden = false;
+    }
+
+    proceedBtn.addEventListener("click", () => {
+      if (!state.selectedDoctorData || !state.selectedDateIso || !state.selectedSlot) return;
+      stage4PlaceholderEl.textContent =
+        `Параметры приёма выбраны (${state.selectedDoctorData.full_name}, ${state.selectedDateIso}, ${state.selectedSlot}). ` +
+        `Экран оформления записи и ввода данных пациента будет подключён на Этапе 4.`;
+      stage4PlaceholderEl.hidden = false;
+    });
+
+    retryBtn.addEventListener("click", () => {
+      state.simulateError = false;
+      demoErrorBtn.classList.remove("is-active");
+      demoErrorBtn.setAttribute("aria-pressed", "false");
+      loadDoctorsCatalog();
+    });
+
+    demoErrorBtn.addEventListener("click", () => {
+      state.simulateError = !state.simulateError;
+      demoErrorBtn.classList.toggle("is-active", state.simulateError);
+      demoErrorBtn.setAttribute("aria-pressed", state.simulateError ? "true" : "false");
+      loadDoctorsCatalog();
+    });
+
+    // Первичная загрузка расписания при открытии экрана
+    loadDoctorsCatalog();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Информационный терминал поликлиники{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block styles %}{% endblock %}
+</head>
+<body>
+  <div class="kiosk-shell">
+    <!-- 01. Верхняя шапка по брендбуку -->
+    <header class="kiosk-header">
+      <a href="{{ url_for('main.index') }}" class="brand-link" aria-label="На главный экран терминала">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="11.5" y="2" width="5" height="24" rx="1.5" fill="#FFFFFF"/>
+            <rect x="2" y="11.5" width="24" height="5" rx="1.5" fill="#FFFFFF"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Информационный терминал</div>
+          <div class="brand-subtitle">Поликлиника • Самостоятельная запись</div>
+        </div>
+      </a>
+
+      <div class="header-controls">
+        <button
+          type="button"
+          class="a11y-toggle"
+          id="a11y-toggle"
+          aria-pressed="false"
+          title="Режим для слабовидящих (масштаб 118%)"
+        >
+          <span class="a11y-label">А+</span>
+          <span class="a11y-hint">118%</span>
+        </button>
+
+        <div class="kiosk-clock" aria-label="Текущие время и дата">
+          <div class="clock-time tabular-nums" id="live-clock-time">{{ current_time or "09:30" }}</div>
+          <div class="clock-date tabular-nums" id="live-clock-date">{{ current_date or "" }}</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 02. Рабочая область -->
+    <main class="kiosk-main">
+      {% block content %}{% endblock %}
+    </main>
+
+    <!-- 03. Строка статуса с индикатором готовности и автосбросом -->
+    <footer class="kiosk-status-bar">
+      <div class="status-ready">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Терминал готов к работе</span>
+      </div>
+      <div class="status-session tabular-nums" id="session-reset-info">
+        {% if request.endpoint != 'main.index' %}
+          Автосброс сеанса через <strong id="idle-countdown">60</strong> сек
+        {% else %}
+          Сенсорный режим • Этап 3
+        {% endif %}
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Режим для слабовидящих А+ (масштабирование корневого шрифта на 118%)
+      const rootEl = document.documentElement;
+      const a11yBtn = document.getElementById("a11y-toggle");
+      const savedA11y = localStorage.getItem("infomat_a11y_118") === "1";
+
+      function applyA11y(enabled) {
+        rootEl.classList.toggle("a11y-large", enabled);
+        if (a11yBtn) {
+          a11yBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+          a11yBtn.classList.toggle("is-active", enabled);
+        }
+      }
+
+      applyA11y(savedA11y);
+
+      if (a11yBtn) {
+        a11yBtn.addEventListener("click", () => {
+          const nextState = !rootEl.classList.contains("a11y-large");
+          localStorage.setItem("infomat_a11y_118", nextState ? "1" : "0");
+          applyA11y(nextState);
+        });
+      }
+
+      // 2. Живые часы в верхней шапке
+      const timeEl = document.getElementById("live-clock-time");
+      const dateEl = document.getElementById("live-clock-date");
+
+      function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        const mo = String(now.getMonth() + 1).padStart(2, "0");
+        const yyyy = now.getFullYear();
+        if (timeEl) timeEl.textContent = hh + ":" + mm;
+        if (dateEl) dateEl.textContent = dd + "." + mo + "." + yyyy;
+      }
+
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      // 3. Таймер автосброса сеанса при бездействии на внутренних страницах
+      const countdownEl = document.getElementById("idle-countdown");
+      if (countdownEl) {
+        let secondsLeft = 60;
+        const resetIdle = () => {
+          secondsLeft = 60;
+          countdownEl.textContent = String(secondsLeft);
+        };
+
+        ["pointerdown", "touchstart", "keydown"].forEach((evt) => {
+          window.addEventListener(evt, resetIdle, { passive: true });
+        });
+
+        setInterval(() => {
+          secondsLeft -= 1;
+          if (secondsLeft <= 0) {
+            window.location.href = "{{ url_for('main.index') }}";
+          } else {
+            countdownEl.textContent = String(secondsLeft);
+          }
+        }, 1000);
+      }
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
