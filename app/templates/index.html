@@ -26,13 +26,13 @@
       </div>
     </a>
 
-    <button type="button" class="menu-card" data-pending-section="Отменить запись">
+    <a href="{{ url_for('main.cancel_page') }}" class="menu-card">
       <div class="menu-card-icon is-danger" aria-hidden="true">✕</div>
       <div class="menu-card-body">
         <div class="menu-card-title">Отменить запись</div>
         <div class="menu-card-desc">Аннулирование ранее оформленного талона</div>
       </div>
-    </button>
+    </a>
 
     <button type="button" class="menu-card" data-pending-section="Информация">
       <div class="menu-card-icon is-info" aria-hidden="true">i</div>
