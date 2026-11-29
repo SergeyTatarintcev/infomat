@@ -1,0 +1,711 @@
+/* Отдельный файл стилей для страницы «Расписание врачей» (Этап 3) */
+
+.schedule-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Верхняя панель раздела */
+.schedule-topbar {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 20px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.btn-back {
+  appearance: none;
+  text-decoration: none;
+  min-height: var(--touch-min);
+  padding: 0 22px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-back:hover,
+.btn-back:focus-visible {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  outline: none;
+}
+
+.btn-back:active {
+  transform: scale(0.975);
+}
+
+.schedule-title-wrap {
+  flex: 1;
+}
+
+.schedule-title-wrap h1 {
+  margin: 0 0 4px;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.btn-demo-error {
+  appearance: none;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: var(--radius-btn);
+  border: 1px dashed var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-demo-error:active {
+  transform: scale(0.975);
+}
+
+.btn-demo-error.is-active {
+  border-style: solid;
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+/* Индикатор 3 шагов сценария */
+.steps-indicator {
+  list-style: none;
+  margin: 0;
+  padding: 14px 22px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.step-pill {
+  min-height: var(--touch-min);
+  padding: 10px 16px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-screen);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.step-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #DCE5F2;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+
+.step-pill.is-active {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+}
+
+.step-pill.is-active .step-num {
+  background: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+.step-pill.is-done {
+  background: var(--status-success-bg);
+  color: #065F46;
+}
+
+.step-pill.is-done .step-num {
+  background: var(--status-success);
+  color: #FFFFFF;
+}
+
+/* Карточки состояний: загрузка и ошибка API */
+.state-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 32px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.state-card[hidden] {
+  display: none;
+}
+
+.state-card.is-error {
+  border-color: #FECDD3;
+  background: var(--status-danger-bg);
+}
+
+.state-icon.is-error {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  border-radius: var(--radius-btn);
+  background: var(--status-danger);
+  color: #FFFFFF;
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.state-content {
+  flex: 1;
+}
+
+.state-content h2 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.state-content p {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.btn-retry {
+  appearance: none;
+  min-height: var(--touch-min);
+  padding: 0 26px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: var(--status-danger);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.btn-retry:active {
+  transform: scale(0.975);
+}
+
+/* Спиннер загрузки */
+.spinner {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  border: 4px solid #DCE7F9;
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+
+.spinner-sm {
+  width: 24px;
+  height: 24px;
+  border: 3px solid #DCE7F9;
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+  display: inline-block;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Рабочая область шагов */
+.schedule-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.schedule-workspace[hidden] {
+  display: none;
+}
+
+.workspace-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 28px 32px;
+  box-shadow: var(--shadow-card);
+}
+
+.workspace-card[hidden] {
+  display: none;
+}
+
+.card-section-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.step-badge {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.card-section-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* Фильтр специализаций */
+.specialty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.chip-btn {
+  appearance: none;
+  min-height: var(--touch-min);
+  padding: 0 22px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.02rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.chip-btn:hover,
+.chip-btn:focus-visible {
+  border-color: var(--brand-primary);
+  outline: none;
+}
+
+.chip-btn:active {
+  transform: scale(0.975);
+}
+
+.chip-btn.is-selected {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+/* Сетка карточек врачей */
+.doctors-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.doctor-card {
+  appearance: none;
+  text-align: left;
+  font-family: inherit;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 22px 24px;
+  min-height: 124px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.doctor-card:hover,
+.doctor-card:focus-visible {
+  border-color: var(--brand-primary);
+  background: #F8FBFF;
+  outline: none;
+}
+
+.doctor-card:active {
+  transform: scale(0.975);
+}
+
+.doctor-card.is-selected {
+  border-width: 2px;
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+}
+
+.doctor-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.doctor-specialty {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-primary);
+}
+
+.badge-available {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--status-success-bg);
+  color: #065F46;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.badge-unavailable {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.doctor-name {
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.doctor-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Баннер выбранного врача и блок дат/времени */
+.selected-doctor-banner {
+  padding: 18px 22px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-screen);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 24px;
+}
+
+.banner-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--brand-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.banner-doctor {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 4px 0;
+}
+
+.banner-meta {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.step-block + .step-block {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Выбор даты приёма */
+.dates-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.date-card {
+  appearance: none;
+  font-family: inherit;
+  min-height: 92px;
+  padding: 14px 12px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.date-card:hover,
+.date-card:focus-visible {
+  border-color: var(--brand-primary);
+  outline: none;
+}
+
+.date-card:active {
+  transform: scale(0.975);
+}
+
+.date-card.is-selected {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+.date-card.is-empty:not(.is-selected) {
+  background: #F8FAFC;
+  color: var(--text-secondary);
+}
+
+.date-weekday {
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.date-value {
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.date-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* Встроенный лоадер и пустое состояние слотов */
+.inline-loader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.inline-loader[hidden] {
+  display: none;
+}
+
+.empty-slots-box {
+  padding: 20px 22px;
+  border-radius: var(--radius-btn);
+  background: var(--status-info-bg);
+  border: 1px solid #99F6E4;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.empty-slots-box[hidden] {
+  display: none;
+}
+
+.empty-icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  background: var(--status-info);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.empty-desc {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Сетка свободных слотов времени */
+.time-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px;
+}
+
+.slot-btn {
+  appearance: none;
+  font-family: inherit;
+  min-height: 64px;
+  padding: 0 16px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.slot-btn:hover,
+.slot-btn:focus-visible {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  outline: none;
+}
+
+.slot-btn:active {
+  transform: scale(0.975);
+}
+
+.slot-btn.is-selected {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+/* Панель подтверждения выбранного времени */
+.selection-summary {
+  margin-top: 26px;
+  padding: 22px 26px;
+  border-radius: var(--radius-card);
+  background: var(--status-success-bg);
+  border: 1px solid #A7F3D0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.selection-summary[hidden] {
+  display: none;
+}
+
+.summary-tag {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #065F46;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.summary-main {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 4px 0;
+}
+
+.summary-sub {
+  font-size: 0.98rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.btn-confirm-slot {
+  appearance: none;
+  font-family: inherit;
+  min-height: 62px;
+  padding: 0 28px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: var(--brand-primary);
+  color: #FFFFFF;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.btn-confirm-slot:hover,
+.btn-confirm-slot:focus-visible {
+  background: var(--brand-primary-hover);
+  outline: none;
+}
+
+.btn-confirm-slot:active {
+  transform: scale(0.975);
+}
+
+.stage4-placeholder {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius-btn);
+  background: var(--brand-primary-soft);
+  border: 1px solid #C7DCFF;
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.stage4-placeholder[hidden] {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .doctors-grid {
+    grid-template-columns: 1fr;
+  }
+  .dates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps-indicator {
+    grid-template-columns: 1fr;
+  }
+  .schedule-topbar,
+  .selection-summary,
+  .state-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

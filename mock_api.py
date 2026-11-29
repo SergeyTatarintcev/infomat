@@ -8,7 +8,7 @@ from time import sleep
 
 
 
-app = Flask(__name__) 
+app = Flask(__name__)
 app.json.ensure_ascii = False
 
 
