@@ -221,25 +221,10 @@ def _map_api_error(error: APIError) -> AppointmentBookingError:
 
 
 def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
-    """
-    Оформляет запись пациента на выбранный слот через внешний API (или в режиме mock).
-    """
-    if Config.SCHEDULE_SOURCE == "mock":
-        _verify_slot_matches_selection(payload)
-        return {
-            "id": str(uuid4()),
-            "patient_id": payload.patient_id,
-            "slot_id": payload.slot_id or 0,
-            "doctor_id": payload.doctor_id,
-            "date": payload.date_iso,
-            "time": payload.time_str,
-            "status": "active",
-            "source": "mock",
-        }
-
+    """Оформляет запись пациента на выбранный слот через общий Mock API / МИС."""
     if Config.SCHEDULE_SOURCE != "api":
         raise AppointmentBookingError(
-            "Некорректно настроен источник данных расписания в конфигурации."
+            "Для записи на приём в конфигурации должен быть включён режим SCHEDULE_SOURCE=api."
         )
 
     if payload.slot_id is None:
@@ -253,14 +238,11 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
     except APIError as exc:
         raise AppointmentBookingError(str(exc)) from None
 
-    # 1. Проверяем, не успел ли этот же пациент уже записаться на данный слот
-    # (например, при повторной отправке после предыдущего таймаута)
     existing = _recover_uncertain_booking(api, payload)
     if existing is not None:
         existing["source"] = "api"
         return existing
 
-    # 2. Проверяем на стороне сервера, что slot_id соответствует врачу, дате и времени
     _verify_slot_matches_selection(payload)
 
     try:
@@ -269,7 +251,6 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
             slot_id=payload.slot_id,
         )
 
-        # 3. Контрольная сверка параметров созданной записи, вернувшейся из МИС
         if (
             str(appointment.get("doctor_id")) != payload.doctor_id
             or appointment.get("date") != payload.date_iso
