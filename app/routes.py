@@ -3,7 +3,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 from app.services.schedule_service import (
     ScheduleServiceError,
     get_doctor_schedule,
-    get_mock_schedule_catalog,
+    get_schedule_catalog,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -40,7 +40,7 @@ def api_schedule():
     specialty_id = request.args.get("specialty", "all").strip()
 
     try:
-        catalog = get_mock_schedule_catalog(simulate_error=simulate_error)
+        catalog = get_schedule_catalog(simulate_error=simulate_error)
         doctors = catalog["doctors"]
         if specialty_id and specialty_id != "all":
             doctors = [d for d in doctors if d["specialty_id"] == specialty_id]

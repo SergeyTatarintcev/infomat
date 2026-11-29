@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
-
+from api_client import APIClient, APIError
+from config import Config
 
 class ScheduleServiceError(Exception):
     """Исключение при ошибке получения расписания из источника данных."""
@@ -163,11 +164,148 @@ def get_mock_schedule_catalog(simulate_error: bool = False) -> Dict[str, Any]:
 
 def get_doctor_schedule(
     doctor_id: str,
-    simulate_error: bool = False,
+    simulate_error: bool = False
 ) -> Optional[Dict[str, Any]]:
-    """Возвращает подробное расписание конкретного врача по его идентификатору."""
-    catalog = get_mock_schedule_catalog(simulate_error=simulate_error)
+
+    catalog = get_schedule_catalog(
+        simulate_error=simulate_error
+    )
+
     for doctor in catalog["doctors"]:
         if doctor["id"] == doctor_id:
             return doctor
+
     return None
+
+
+def get_api_schedule_catalog(simulate_error=False):
+    if simulate_error:
+        raise ScheduleServiceError(
+            "Не удалось получить расписание."
+        )
+
+    try:
+        api = APIClient()
+        doctors = api.get_doctors()
+        slots = api.get_schedule()
+
+    except APIError as error:
+        raise ScheduleServiceError(str(error)) from None
+
+    weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+
+    months = [
+        "", "янв", "фев", "мар", "апр", "мая", "июн",
+        "июл", "авг", "сен", "окт", "ноя", "дек"
+    ]
+
+    specialty_ids = {
+        "Терапевт": "therapy",
+        "Хирург": "surgery",
+        "Невролог": "neurology",
+        "Кардиолог": "cardiology",
+        "Офтальмолог": "ophthalmology"
+    }
+
+    specialties = [
+        {"id": "all", "name": "Все специалисты"}
+    ]
+
+    result = []
+
+    available_slots = [
+        slot for slot in slots if slot["available"]
+    ]
+
+    try:
+        schedule_dates = sorted({
+            date.fromisoformat(slot["date"])
+            for slot in available_slots
+        })
+    except ValueError:
+        raise ScheduleServiceError(
+            "API вернул некорректную дату"
+        ) from None
+
+    dates = []
+
+    for day in schedule_dates:
+        dates.append({
+            "iso": day.isoformat(),
+            "short_date": day.strftime("%d.%m"),
+            "human_date": f"{day.day} {months[day.month]}",
+            "weekday": (
+                "Сегодня"
+                if day == date.today()
+                else weekdays[day.weekday()]
+            )
+        })
+
+    for doctor in doctors:
+        specialty = doctor["specialty"]
+
+        specialty_id = specialty_ids.get(
+            specialty, f"specialty-{specialty}"
+        )
+
+        if not any(
+            item["id"] == specialty_id
+            for item in specialties
+        ):
+            specialties.append({
+                "id": specialty_id,
+                "name": specialty
+            })
+
+        slots_by_date = {
+            day["iso"]: [] for day in dates
+        }
+
+        for slot in available_slots:
+            if slot["doctor_id"] == doctor["id"]:
+                day = date.fromisoformat(
+                    slot["date"]
+                ).isoformat()
+
+                slots_by_date[day].append(
+                    slot["time"]
+                )
+
+        for times in slots_by_date.values():
+            times.sort()
+
+        result.append({
+            "id": str(doctor["id"]),
+            "full_name": doctor["name"],
+            "specialty_id": specialty_id,
+            "specialty_name": specialty,
+            "cabinet": doctor.get(
+                "cabinet", "Не указан"
+            ),
+            "area": doctor.get(
+                "area", "Не указан"
+            ),
+            "dates": dates,
+            "slots_by_date": slots_by_date
+        })
+
+    return {
+        "specialties": specialties,
+        "doctors": result
+    }
+
+
+def get_schedule_catalog(simulate_error=False):
+    if Config.SCHEDULE_SOURCE == "api":
+        return get_api_schedule_catalog(
+            simulate_error=simulate_error
+        )
+
+    if Config.SCHEDULE_SOURCE == "mock":
+        return get_mock_schedule_catalog(
+            simulate_error=simulate_error
+        )
+
+    raise ScheduleServiceError(
+        "Неизвестный источник расписания"
+    )
