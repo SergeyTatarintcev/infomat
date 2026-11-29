@@ -400,38 +400,60 @@
       renderTimeSlots();
     }
 
+ 
     function renderTimeSlots() {
       timeSlotsGridEl.innerHTML = "";
+
       const doctor = state.selectedDoctorData;
+
       if (!doctor || !state.selectedDateIso) return;
 
-      const slots = doctor.slots_by_date[state.selectedDateIso] || [];
+      const slots =
+        doctor.slot_details_by_date?.[state.selectedDateIso]
+        ?? (doctor.slots_by_date[state.selectedDateIso] || [])
+          .map(time => ({
+            slot_id: null,
+            time: time
+          }));
+
       if (slots.length === 0) {
         emptySlotsDesc.textContent =
-          "На выбранную дату свободных приёмов нет. Пожалуйста, выберите другую дату или другого врача.";
+          "На выбранную дату свободных приёмов нет. Выберите другую дату или другого врача.";
+
         emptySlotsBox.hidden = false;
         return;
       }
 
       emptySlotsBox.hidden = true;
-      slots.forEach((slotTime) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "slot-btn tabular-nums" + (state.selectedSlot === slotTime ? " is-selected" : "");
-        btn.textContent = slotTime;
-        btn.setAttribute("aria-pressed", state.selectedSlot === slotTime ? "true" : "false");
 
-        btn.addEventListener("click", () => selectSlot(slotTime));
+      slots.forEach((slot) => {
+        const btn = document.createElement("button");
+
+        btn.type = "button";
+        btn.className = "slot-btn tabular-nums";
+        btn.textContent = slot.time;
+        btn.setAttribute("aria-pressed", "false");
+
+        if (slot.slot_id !== null) {
+          btn.dataset.slotId = String(slot.slot_id);
+        }
+
+        btn.addEventListener("click", () => {
+          selectSlot(slot, btn);
+        });
+
         timeSlotsGridEl.appendChild(btn);
       });
     }
 
-    function selectSlot(slotTime) {
-      state.selectedSlot = slotTime;
+    function selectSlot(slot, selectedButton) {
+      state.selectedSlot = slot;
+
       stage4PlaceholderEl.hidden = true;
 
       timeSlotsGridEl.querySelectorAll(".slot-btn").forEach((btn) => {
-        const active = btn.textContent === slotTime;
+        const active = btn === selectedButton;
+
         btn.classList.toggle("is-selected", active);
         btn.setAttribute("aria-pressed", active ? "true" : "false");
       });
@@ -439,21 +461,49 @@
       updateStepPills();
 
       const doctor = state.selectedDoctorData;
-      const dateObj = (doctor.dates || []).find((d) => d.iso === state.selectedDateIso);
-      const formattedDate = dateObj ? `${dateObj.human_date} (${dateObj.weekday})` : state.selectedDateIso;
 
-      summaryMainEl.textContent = `${formattedDate} в ${slotTime} — ${doctor.full_name}`;
-      summarySubEl.textContent = `${doctor.specialty_name} • ${doctor.cabinet}`;
+      const dateObj = (doctor.dates || []).find(
+        (d) => d.iso === state.selectedDateIso
+      );
+
+      const formattedDate = dateObj
+        ? `${dateObj.human_date} (${dateObj.weekday})`
+        : state.selectedDateIso;
+
+      summaryMainEl.textContent =
+        `${formattedDate} в ${slot.time} — ${doctor.full_name}`;
+
+      summarySubEl.textContent =
+        `${doctor.specialty_name} • ${doctor.cabinet}`;
+
       selectionSummaryEl.hidden = false;
     }
 
     proceedBtn.addEventListener("click", () => {
-      if (!state.selectedDoctorData || !state.selectedDateIso || !state.selectedSlot) return;
+      if (
+        !state.selectedDoctorData ||
+        !state.selectedDateIso ||
+        !state.selectedSlot
+      ) return;
+
+      const slot = state.selectedSlot;
+
+      if (slot.slot_id == null) {
+        stage4PlaceholderEl.textContent =
+          "Для этого режима расписания запись пока недоступна.";
+
+        stage4PlaceholderEl.hidden = false;
+        return;
+      }
+
       stage4PlaceholderEl.textContent =
-        `Параметры приёма выбраны (${state.selectedDoctorData.full_name}, ${state.selectedDateIso}, ${state.selectedSlot}). ` +
-        `Экран оформления записи и ввода данных пациента будет подключён на Этапе 4.`;
+        `Выбран талон: ${slot.time}. ` +
+        `slot_id: ${slot.slot_id}. ` +
+        `Экран оформления записи будет подключён на Этапе 4.`;
+
       stage4PlaceholderEl.hidden = false;
     });
+
 
     retryBtn.addEventListener("click", () => {
       state.simulateError = false;
