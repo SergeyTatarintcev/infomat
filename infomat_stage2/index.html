@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0F172A">
+  <title>Информационный терминал — Поликлиника</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="brand" type="button" data-home aria-label="На главную">
+        <span class="brand-mark" aria-hidden="true"><span></span><i></i></span>
+        <span class="brand-copy">
+          <strong>Информационный терминал</strong>
+          <small>Поликлиника · Самостоятельная запись</small>
+        </span>
+      </button>
+      <div class="topbar-right">
+        <div class="clock" aria-label="Текущее время">
+          <strong id="clock-time">09:30</strong>
+          <span id="clock-date">29 ноября 2026</span>
+        </div>
+        <span class="connection"><i></i> Терминал готов</span>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+      <section class="screen active" id="home-screen" aria-labelledby="home-title">
+        <div class="welcome">
+          <div class="eyebrow">ДОБРО ПОЖАЛОВАТЬ</div>
+          <h1 id="home-title">Чем мы можем<br>вам помочь?</h1>
+          <p>Выберите необходимое действие</p>
+        </div>
+        <div class="home-grid">
+          <button class="action-card" data-screen="schedule">
+            <span class="card-icon blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h3M8 16.5h3M14 13h2"/></svg>
+            </span>
+            <span class="card-title">Расписание врачей</span>
+            <span class="card-description">Посмотреть доступные даты и время приёма</span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="action-card featured" data-screen="booking">
+            <span class="card-icon white" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M4 9.5h16M12 12.5v5M9.5 15h5"/></svg>
+            </span>
+            <span class="card-title">Записаться на приём</span>
+            <span class="card-description">Выбрать специалиста и удобное время</span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="action-card" data-screen="cancel">
+            <span class="card-icon red" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/><circle cx="12" cy="12" r="9"/></svg>
+            </span>
+            <span class="card-title">Отменить запись</span>
+            <span class="card-description">Найти и отменить ранее оформленный приём</span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="action-card" data-screen="info">
+            <span class="card-icon teal" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            </span>
+            <span class="card-title">Информация</span>
+            <span class="card-description">Режим работы, контакты и правила записи</span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="home-hint"><span class="hint-dot"></span> Для выбора раздела коснитесь нужной карточки</div>
+      </section>
+
+      <section class="screen inner-screen" id="schedule-screen" aria-labelledby="schedule-title">
+        <div class="section-heading">
+          <button class="back-button" data-home><span>←</span> На главную</button>
+          <div class="eyebrow">РАСПИСАНИЕ</div>
+          <h1 id="schedule-title">Расписание врачей</h1>
+          <p>Выберите специалиста, чтобы посмотреть доступное время</p>
+        </div>
+        <div class="content-panel">
+          <label class="field-label" for="schedule-doctor">Специалист</label>
+          <select id="schedule-doctor" class="select-control">
+            <option>Терапевт — Иванов И. И.</option>
+            <option>Педиатр — Смирнова А. В.</option>
+            <option>Кардиолог — Петрова Е. Н.</option>
+          </select>
+          <div class="demo-note">Демонстрационные данные · расписание не подключено к медицинской системе</div>
+          <div class="schedule-list">
+            <div class="schedule-day"><strong>Понедельник, 30 ноября</strong><div><span>09:00</span><span>10:30</span><span>12:00</span></div></div>
+            <div class="schedule-day"><strong>Вторник, 1 декабря</strong><div><span>09:30</span><span>11:00</span><span>14:30</span></div></div>
+            <div class="schedule-day"><strong>Среда, 2 декабря</strong><div><span>10:00</span><span>13:00</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen inner-screen" id="booking-screen" aria-labelledby="booking-title">
+        <div class="section-heading">
+          <button class="back-button" data-home><span>←</span> На главную</button>
+          <div class="eyebrow">НОВАЯ ЗАПИСЬ</div>
+          <h1 id="booking-title">Записаться на приём</h1>
+          <p>Выберите специалиста и укажите удобное время</p>
+        </div>
+        <div class="content-panel form-panel">
+          <div class="form-step"><span>01</span><div><strong>Специалист</strong><small>К кому хотите записаться?</small></div></div>
+          <label class="field-label" for="booking-doctor">Выберите врача</label>
+          <select id="booking-doctor" class="select-control">
+            <option>Терапевт — Иванов И. И.</option><option>Педиатр — Смирнова А. В.</option><option>Кардиолог — Петрова Е. Н.</option>
+          </select>
+          <div class="form-step"><span>02</span><div><strong>Дата и время</strong><small>Выберите свободный слот</small></div></div>
+          <label class="field-label" for="booking-date">Дата приёма</label>
+          <select id="booking-date" class="select-control"><option>30 ноября 2026</option><option>1 декабря 2026</option><option>2 декабря 2026</option></select>
+          <label class="field-label">Доступное время</label>
+          <div class="time-options"><button class="time-option selected" type="button">09:00</button><button class="time-option" type="button">10:30</button><button class="time-option" type="button">12:00</button></div>
+          <button class="primary-button" id="booking-demo">Продолжить <span>→</span></button>
+          <p class="demo-note">На этом этапе кнопка демонстрирует интерфейс. Отправка записи будет реализована на этапе 4.</p>
+        </div>
+      </section>
+
+      <section class="screen inner-screen" id="cancel-screen" aria-labelledby="cancel-title">
+        <div class="section-heading">
+          <button class="back-button" data-home><span>←</span> На главную</button>
+          <div class="eyebrow">УПРАВЛЕНИЕ ЗАПИСЬЮ</div>
+          <h1 id="cancel-title">Отменить запись</h1>
+          <p>Для поиска записи потребуется идентификация пациента</p>
+        </div>
+        <div class="content-panel form-panel">
+          <div class="notice notice-info"><strong>Как это будет работать</strong><p>На следующих этапах здесь появится форма поиска записи по данным, предусмотренным API поликлиники.</p></div>
+          <label class="field-label" for="cancel-code">Номер записи (пример)</label>
+          <input id="cancel-code" class="text-control" type="text" placeholder="Например, 000123" inputmode="numeric">
+          <button class="primary-button" id="cancel-demo">Найти запись <span>→</span></button>
+          <p class="demo-note">Поиск и отмена записи пока не подключены.</p>
+        </div>
+      </section>
+
+      <section class="screen inner-screen" id="info-screen" aria-labelledby="info-title">
+        <div class="section-heading">
+          <button class="back-button" data-home><span>←</span> На главную</button>
+          <div class="eyebrow">СПРАВОЧНЫЙ РАЗДЕЛ</div>
+          <h1 id="info-title">Информация</h1>
+          <p>Полезная информация для посетителей поликлиники</p>
+        </div>
+        <div class="info-grid">
+          <article class="info-card"><span class="info-symbol">◷</span><h2>Режим работы</h2><p>Понедельник — пятница<br>08:00–20:00</p><p>Суббота<br>09:00–15:00</p></article>
+          <article class="info-card"><span class="info-symbol">⌖</span><h2>Контакты</h2><p>Адрес и телефон медицинской организации будут добавлены после согласования с заказчиком.</p></article>
+          <article class="info-card"><span class="info-symbol">✓</span><h2>Правила записи</h2><p>Перед записью подготовьте необходимые документы. Проверьте выбранные дату, время и специалиста.</p></article>
+          <article class="info-card"><span class="info-symbol">↩</span><h2>Отмена записи</h2><p>Если вы не сможете прийти, отмените запись заранее через соответствующий раздел терминала.</p></article>
+        </div>
+        <p class="demo-note info-disclaimer">Справочная информация приведена как пример и требует подтверждения поликлиникой.</p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Информационный терминал поликлиники</span>
+      <span>Понятно · Доступно · Удобно</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
