@@ -3,6 +3,7 @@ from typing import Any, Dict, Optional
 from uuid import uuid4
 
 from api_client import APIClient, APIError
+from app.services.schedule_service import ScheduleServiceError, get_doctor_schedule
 from config import Config
 
 
@@ -68,6 +69,16 @@ def validate_booking_input(
             status_code=400,
         )
 
+    doctor_str = str(doctor_id or "").strip()
+    date_str = str(date_iso or "").strip()
+    time_val = str(time_str or "").strip()
+
+    if not doctor_str or not date_str or not time_val:
+        raise AppointmentBookingError(
+            "Не переданы параметры выбранного врача, даты или времени приёма.",
+            status_code=400,
+        )
+
     slot_id: Optional[int] = None
     slot_str = str(raw_slot_id if raw_slot_id is not None else "").strip()
 
@@ -85,10 +96,54 @@ def validate_booking_input(
     return BookingPayload(
         patient_id=patient_id,
         slot_id=slot_id,
-        doctor_id=str(doctor_id or "").strip(),
-        date_iso=str(date_iso or "").strip(),
-        time_str=str(time_str or "").strip(),
+        doctor_id=doctor_str,
+        date_iso=date_str,
+        time_str=time_val,
     )
+
+
+def _verify_slot_matches_selection(payload: BookingPayload) -> None:
+    """Проверяет на стороне сервера, что slot_id соответствует врачу, дате и времени."""
+    try:
+        doctor = get_doctor_schedule(doctor_id=payload.doctor_id)
+    except ScheduleServiceError as exc:
+        raise AppointmentBookingError(str(exc)) from None
+
+    if doctor is None:
+        raise AppointmentBookingError(
+            "Выбранный врач не найден в расписании.",
+            status_code=404,
+            slot_conflict=True,
+        )
+
+    if Config.SCHEDULE_SOURCE == "mock":
+        available_times = doctor.get("slots_by_date", {}).get(payload.date_iso, [])
+        if payload.time_str not in available_times:
+            raise AppointmentBookingError(
+                "Выбранное время не соответствует расписанию врача на указанную дату.",
+                status_code=400,
+                slot_conflict=True,
+            )
+        return
+
+    day_slots = doctor.get("slot_details_by_date", {}).get(payload.date_iso, [])
+    matched_slot = next(
+        (
+            item
+            for item in day_slots
+            if item.get("slot_id") == payload.slot_id
+            and item.get("time") == payload.time_str
+        ),
+        None,
+    )
+
+    if matched_slot is None:
+        raise AppointmentBookingError(
+            "Выбранный талон (slot_id) не соответствует указанному врачу, дате или времени приёма. "
+            "Вернитесь к расписанию и выберите слот заново.",
+            status_code=400,
+            slot_conflict=True,
+        )
 
 
 def _recover_uncertain_booking(
@@ -96,8 +151,8 @@ def _recover_uncertain_booking(
     payload: BookingPayload,
 ) -> Optional[Dict[str, Any]]:
     """
-    При outcome_unknown=True проверяет через поиск записей пациента,
-    не успела ли запись оформиться на стороне МИС до обрыва соединения.
+    Проверяет через поиск записей пациента, не была ли запись уже создана
+    для указанного slot_id (при таймауте или повторной отправке запроса).
     """
     try:
         active_appointments = api.search_appointments(payload.patient_id)
@@ -118,11 +173,7 @@ def _recover_uncertain_booking(
     return None
 
 
-def _map_api_error(
-    api: Optional[APIClient],
-    error: APIError,
-    payload: BookingPayload,
-) -> AppointmentBookingError:
+def _map_api_error(error: APIError) -> AppointmentBookingError:
     """Преобразует техническую ошибку APIError в понятное сообщение для пациента."""
     if error.status_code == 409:
         return AppointmentBookingError(
@@ -174,6 +225,7 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
     Оформляет запись пациента на выбранный слот через внешний API (или в режиме mock).
     """
     if Config.SCHEDULE_SOURCE == "mock":
+        _verify_slot_matches_selection(payload)
         return {
             "id": str(uuid4()),
             "patient_id": payload.patient_id,
@@ -201,11 +253,33 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
     except APIError as exc:
         raise AppointmentBookingError(str(exc)) from None
 
+    # 1. Проверяем, не успел ли этот же пациент уже записаться на данный слот
+    # (например, при повторной отправке после предыдущего таймаута)
+    existing = _recover_uncertain_booking(api, payload)
+    if existing is not None:
+        existing["source"] = "api"
+        return existing
+
+    # 2. Проверяем на стороне сервера, что slot_id соответствует врачу, дате и времени
+    _verify_slot_matches_selection(payload)
+
     try:
         appointment = api.create_appointment(
             patient_id=payload.patient_id,
             slot_id=payload.slot_id,
         )
+
+        # 3. Контрольная сверка параметров созданной записи, вернувшейся из МИС
+        if (
+            str(appointment.get("doctor_id")) != payload.doctor_id
+            or appointment.get("date") != payload.date_iso
+            or appointment.get("time") != payload.time_str
+        ):
+            raise AppointmentBookingError(
+                "Параметры оформленного в МИС талона не совпали с выбранным приёмом.",
+                status_code=502,
+            )
+
         appointment["source"] = "api"
         return appointment
     except APIError as exc:
@@ -215,4 +289,4 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
                 recovered["source"] = "api"
                 return recovered
 
-        raise _map_api_error(api, exc, payload) from None
+        raise _map_api_error(exc) from None

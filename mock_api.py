@@ -184,7 +184,6 @@ def create_appointment():
         appointments.append(appointment)
 
         slot["available"] = False
-
     return jsonify(appointment), 201
 
 
