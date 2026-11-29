@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Информационный терминал — Главное меню{% endblock %}
+
+{% block content %}
+<section class="home-panel">
+  <div class="screen-heading">
+    <h1>Выберите действие</h1>
+    <p class="screen-subtitle">Коснитесь нужного раздела на экране терминала</p>
+  </div>
+
+  <div class="menu-grid-2x2" role="navigation" aria-label="Основные разделы терминала">
+    <a href="{{ url_for('main.schedule') }}" class="menu-card is-accent">
+      <div class="menu-card-icon is-blue" aria-hidden="true">📅</div>
+      <div class="menu-card-body">
+        <div class="menu-card-title">Расписание врачей</div>
+        <div class="menu-card-desc">Просмотр доступных дат и свободного времени приёма</div>
+      </div>
+    </a>
+
+    <a href="{{ url_for('main.schedule') }}" class="menu-card">
+      <div class="menu-card-icon is-blue" aria-hidden="true">+</div>
+      <div class="menu-card-body">
+        <div class="menu-card-title">Записаться на приём</div>
+        <div class="menu-card-desc">Выбор специалиста, даты и времени</div>
+      </div>
+    </a>
+
+    <button type="button" class="menu-card" data-pending-section="Отменить запись">
+      <div class="menu-card-icon is-danger" aria-hidden="true">✕</div>
+      <div class="menu-card-body">
+        <div class="menu-card-title">Отменить запись</div>
+        <div class="menu-card-desc">Аннулирование ранее оформленного талона</div>
+      </div>
+    </button>
+
+    <button type="button" class="menu-card" data-pending-section="Информация">
+      <div class="menu-card-icon is-info" aria-hidden="true">i</div>
+      <div class="menu-card-body">
+        <div class="menu-card-title">Информация</div>
+        <div class="menu-card-desc">Режим работы поликлиники, контакты и правила</div>
+      </div>
+    </button>
+  </div>
+
+  <div id="stage-notice" class="stage-notice" hidden role="status" aria-live="polite">
+    <div class="notice-text" id="stage-notice-text"></div>
+    <button type="button" class="btn-primary-sm" id="stage-notice-close">Понятно</button>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const noticeBox = document.getElementById("stage-notice");
+    const noticeText = document.getElementById("stage-notice-text");
+    const closeBtn = document.getElementById("stage-notice-close");
+
+    document.querySelectorAll("[data-pending-section]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.getAttribute("data-pending-section");
+        noticeText.textContent =
+          "Раздел «" + name + "» запланирован на следующих этапах разработки. Сейчас доступен раздел «Расписание врачей».";
+        noticeBox.hidden = false;
+      });
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        noticeBox.hidden = true;
+      });
+    }
+  })();
+</script>
+{% endblock %}
