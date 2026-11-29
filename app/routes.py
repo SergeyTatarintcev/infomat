@@ -1,10 +1,14 @@
+
 from datetime import datetime
+
 from flask import Blueprint, current_app, jsonify, render_template, request
+
 from app.services.schedule_service import (
     ScheduleServiceError,
     get_doctor_schedule,
     get_schedule_catalog,
 )
+
 
 main_bp = Blueprint("main", __name__)
 
@@ -13,7 +17,9 @@ main_bp = Blueprint("main", __name__)
 def index():
     """Главная страница информационного терминала (Инфомат)."""
     current_app.logger.info("Открыта главная страница инфомата (/).")
+
     now = datetime.now()
+
     return render_template(
         "index.html",
         current_time=now.strftime("%H:%M"),
@@ -21,11 +27,29 @@ def index():
     )
 
 
+@main_bp.route("/info")
+def info():
+    """Этап 6: Информация о поликлинике."""
+    current_app.logger.info("Открыт раздел информации о поликлинике (/info).")
+
+    clinic = {
+        "name": "Городская поликлиника №1",
+        "address": "ул. Ленина, д. 10",
+        "phone": "+7 (999) 123-45-67",
+        "work_time": "Пн–Пт: 08:00–20:00",
+        "email": "info@poliklinika.ru",
+    }
+
+    return render_template("info.html", clinic=clinic)
+
+
 @main_bp.route("/schedule")
 def schedule():
     """Этап 3: Страница просмотра расписания врачей."""
     current_app.logger.info("Открыт раздел «Расписание врачей» (/schedule).")
+
     now = datetime.now()
+
     return render_template(
         "schedule.html",
         current_time=now.strftime("%H:%M"),
@@ -42,17 +66,31 @@ def api_schedule():
     try:
         catalog = get_schedule_catalog(simulate_error=simulate_error)
         doctors = catalog["doctors"]
+
         if specialty_id and specialty_id != "all":
-            doctors = [d for d in doctors if d["specialty_id"] == specialty_id]
+            doctors = [
+                doctor
+                for doctor in doctors
+                if doctor["specialty_id"] == specialty_id
+            ]
 
         # Формируем краткую сводку для списка врачей
         doctor_cards = []
+
         for doc in doctors:
-            total_free = sum(len(slots) for slots in doc["slots_by_date"].values())
+            total_free = sum(
+                len(slots)
+                for slots in doc["slots_by_date"].values()
+            )
+
             next_available_date = None
+
             for date_item in doc["dates"]:
                 if doc["slots_by_date"].get(date_item["iso"]):
-                    next_available_date = f"{date_item['weekday']}, {date_item['human_date']}"
+                    next_available_date = (
+                        f"{date_item['weekday']}, "
+                        f"{date_item['human_date']}"
+                    )
                     break
 
             doctor_cards.append(
@@ -73,6 +111,7 @@ def api_schedule():
             specialty_id,
             len(doctor_cards),
         )
+
         return jsonify(
             {
                 "status": "ok",
@@ -80,25 +119,65 @@ def api_schedule():
                 "doctors": doctor_cards,
             }
         )
+
     except ScheduleServiceError as exc:
-        current_app.logger.error("Ошибка получения списка расписаний: %s", exc)
-        return jsonify({"status": "error", "message": str(exc)}), 502
+        current_app.logger.error(
+            "Ошибка получения списка расписаний: %s",
+            exc,
+        )
+
+        return jsonify(
+            {
+                "status": "error",
+                "message": str(exc),
+            }
+        ), 502
 
 
 @main_bp.route("/api/schedule/<doctor_id>")
 def api_doctor_schedule(doctor_id: str):
     """JSON-endpoint получения доступных дат и слотов времени выбранного врача."""
     simulate_error = request.args.get("simulate_error", "0") == "1"
-    try:
-        doctor = get_doctor_schedule(doctor_id=doctor_id, simulate_error=simulate_error)
-        if doctor is None:
-            return jsonify({"status": "error", "message": "Выбранный врач не найден."}), 404
 
-        current_app.logger.info("Загружено расписание врача id=%s.", doctor_id)
-        return jsonify({"status": "ok", "doctor": doctor})
+    try:
+        doctor = get_doctor_schedule(
+            doctor_id=doctor_id,
+            simulate_error=simulate_error,
+        )
+
+        if doctor is None:
+            return jsonify(
+                {
+                    "status": "error",
+                    "message": "Выбранный врач не найден.",
+                }
+            ), 404
+
+        current_app.logger.info(
+            "Загружено расписание врача id=%s.",
+            doctor_id,
+        )
+
+        return jsonify(
+            {
+                "status": "ok",
+                "doctor": doctor,
+            }
+        )
+
     except ScheduleServiceError as exc:
-        current_app.logger.error("Ошибка получения расписания врача id=%s: %s", doctor_id, exc)
-        return jsonify({"status": "error", "message": str(exc)}), 502
+        current_app.logger.error(
+            "Ошибка получения расписания врача id=%s: %s",
+            doctor_id,
+            exc,
+        )
+
+        return jsonify(
+            {
+                "status": "error",
+                "message": str(exc),
+            }
+        ), 502
 
 
 @main_bp.route("/health")

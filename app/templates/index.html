@@ -34,13 +34,13 @@
       </div>
     </button>
 
-    <button type="button" class="menu-card" data-pending-section="Информация">
-      <div class="menu-card-icon is-info" aria-hidden="true">i</div>
-      <div class="menu-card-body">
-        <div class="menu-card-title">Информация</div>
-        <div class="menu-card-desc">Режим работы поликлиники, контакты и правила</div>
-      </div>
-    </button>
+    <a href="{{ url_for('main.info') }}" class="menu-card">
+  <div class="menu-card-icon is-info" aria-hidden="true">i</div>
+  <div class="menu-card-body">
+    <div class="menu-card-title">Информация</div>
+    <div class="menu-card-desc">Режим работы поликлиники, контакты и правила</div>
+  </div>
+</a>
   </div>
 
   <div id="stage-notice" class="stage-notice" hidden role="status" aria-live="polite">
