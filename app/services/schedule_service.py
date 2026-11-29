@@ -257,7 +257,7 @@ def get_api_schedule_catalog(simulate_error=False):
                 "name": specialty
             })
 
-        slots_by_date = {
+        slot_details_by_date = {
             day["iso"]: [] for day in dates
         }
 
@@ -267,12 +267,20 @@ def get_api_schedule_catalog(simulate_error=False):
                     slot["date"]
                 ).isoformat()
 
-                slots_by_date[day].append(
-                    slot["time"]
-                )
+                slot_details_by_date[day].append({
+                    "slot_id": slot["id"],
+                    "time": slot["time"]
+                })
 
-        for times in slots_by_date.values():
-            times.sort()
+        for day_slots in slot_details_by_date.values():
+            day_slots.sort(
+                key=lambda slot: slot["time"]
+            )
+
+        slots_by_date = {
+            day: [slot["time"] for slot in day_slots]
+            for day, day_slots in slot_details_by_date.items()
+        }
 
         result.append({
             "id": str(doctor["id"]),
@@ -286,7 +294,8 @@ def get_api_schedule_catalog(simulate_error=False):
                 "area", "Не указан"
             ),
             "dates": dates,
-            "slots_by_date": slots_by_date
+            "slots_by_date": slots_by_date,
+            "slot_details_by_date": slot_details_by_date
         })
 
     return {
