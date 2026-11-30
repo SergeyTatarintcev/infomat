@@ -17,7 +17,7 @@
 
     <div class="cancel-title-wrap">
       <h1 id="cancel-page-title">Отмена записи</h1>
-      <p class="screen-subtitle">Найдите свою запись по номеру телефона или коду талона</p>
+      <p class="screen-subtitle">Найдите свою запись по ID пациента или номеру талона (ID записи)</p>
     </div>
 
     <button
@@ -74,29 +74,29 @@
     </div>
 
     <div class="mode-tabs" role="tablist">
-      <button type="button" class="mode-tab is-active" id="tab-phone" data-mode="phone">
-        По номеру телефона
+      <button type="button" class="mode-tab is-active" id="tab-patient" data-mode="patient_id">
+        По ID пациента
       </button>
       <button type="button" class="mode-tab" id="tab-code" data-mode="code">
-        По коду записи
+        По номеру талона (ID записи)
       </button>
     </div>
 
     <div class="search-layout">
       <div>
         <label class="input-label" for="cancel-input" id="input-label">
-          Введите номер телефона
+          Введите ID пациента
         </label>
         <input
           type="text"
           id="cancel-input"
           class="kiosk-input tabular-nums"
-          placeholder="+7 (999) 123-45-67"
+          placeholder="1111"
           autocomplete="off"
           inputmode="numeric"
         >
         <p class="input-hint" id="input-hint">
-          Для теста: телефон <strong>79991234567</strong> или код <strong>482910</strong>
+          Для теста: ID пациента <strong>1</strong> или ID записи <strong>apt-1001</strong>
         </p>
 
         <div class="actions-row">
@@ -178,9 +178,9 @@
 <script>
   (function () {
     const state = {
-      mode: "phone", // "phone" | "code"
+      mode: "patient_id", // "patient_id" | "code"
       simulateError: false,
-      lastPhone: "",
+      lastPatientId: null,
       lastCode: "",
       selectedAppointment: null,
       isSubmitting: false,
@@ -188,7 +188,7 @@
 
     const inputEl = document.getElementById("cancel-input");
     const labelEl = document.getElementById("input-label");
-    const tabPhone = document.getElementById("tab-phone");
+    const tabPatient = document.getElementById("tab-patient");
     const tabCode = document.getElementById("tab-code");
     const btnSearch = document.getElementById("btn-search");
     const demoErrorBtn = document.getElementById("toggle-error-demo");
@@ -231,21 +231,23 @@
 
     function switchMode(mode) {
       state.mode = mode;
-      tabPhone.classList.toggle("is-active", mode === "phone");
+      tabPatient.classList.toggle("is-active", mode === "patient_id");
       tabCode.classList.toggle("is-active", mode === "code");
       inputEl.value = "";
-      if (mode === "phone") {
-        labelEl.textContent = "Введите номер телефона";
-        inputEl.placeholder = "+7 (999) 123-45-67";
+      if (mode === "patient_id") {
+        labelEl.textContent = "Введите ID пациента";
+        inputEl.placeholder = "1111";
+        inputEl.setAttribute("inputmode", "numeric");
       } else {
-        labelEl.textContent = "Введите 6-значный код записи";
-        inputEl.placeholder = "482910";
+        labelEl.textContent = "Введите номер талона (ID записи)";
+        inputEl.placeholder = "0e7b23b2-d539-40a4-9230-f9b6e5acc31f";
+        inputEl.setAttribute("inputmode", "text");
       }
       hideError();
       inputEl.focus();
     }
 
-    tabPhone.addEventListener("click", () => switchMode("phone"));
+    tabPatient.addEventListener("click", () => switchMode("patient_id"));
     tabCode.addEventListener("click", () => switchMode("code"));
 
     // Сенсорная клавиатура
@@ -257,7 +259,7 @@
         inputEl.value = "";
       } else if (key === "backspace") {
         inputEl.value = inputEl.value.slice(0, -1);
-      } else if (inputEl.value.length < 18) {
+      } else if (inputEl.value.length < 64) {
         inputEl.value += key;
       }
       hideError();
@@ -277,7 +279,7 @@
 
       const value = inputEl.value.trim();
       const body = {
-        phone: state.mode === "phone" ? value : "",
+        patient_id: state.mode === "patient_id" ? value : null,
         booking_code: state.mode === "code" ? value : "",
         simulate_error: state.simulateError,
       };
@@ -301,7 +303,7 @@
           return;
         }
 
-        state.lastPhone = body.phone;
+        state.lastPatientId = body.patient_id;
         state.lastCode = body.booking_code;
         renderAppointments(data.appointments || []);
       } catch (err) {
@@ -330,7 +332,7 @@
             </div>
             <div class="apt-doctor">${apt.doctor_name}</div>
             <div class="apt-meta tabular-nums">
-              Дата: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet} • Код: ${apt.booking_code}
+              Дата: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet} • ID: ${apt.id}
             </div>
           </div>
           <div>
@@ -392,7 +394,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             appointment_id: state.selectedAppointment.id,
-            phone: state.lastPhone,
+            patient_id: state.lastPatientId,
             booking_code: state.lastCode,
             simulate_error: state.simulateError,
           }),
