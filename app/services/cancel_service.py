@@ -2,6 +2,9 @@ import re
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
+from api_client import APIClient, APIError
+from config import Config
+
 
 class CancelServiceError(Exception):
     """Ошибка внешнего API при работе с отменой записи."""
@@ -23,6 +26,10 @@ class ValidationError(Exception):
     """Некорректные входные данные от пользователя."""
 
 
+def _use_api() -> bool:
+    return str(getattr(Config, "SCHEDULE_SOURCE", "mock")).strip().lower() == "api"
+
+
 def _next_workday_iso(offset_days: int = 0) -> str:
     current = date.today() + timedelta(days=offset_days)
     while current.weekday() == 6:
@@ -30,7 +37,7 @@ def _next_workday_iso(offset_days: int = 0) -> str:
     return current.isoformat()
 
 
-# Тестовые записи до подключения реального API (врачи совпадают со schedule_service.py)
+# Тестовые записи для режима SCHEDULE_SOURCE=mock
 _MOCK_APPOINTMENTS: List[Dict[str, Any]] = [
     {
         "id": "apt-1001",
@@ -125,6 +132,32 @@ def _is_owner(
     return False
 
 
+def _get_doctors_map(client: APIClient) -> Dict[int, Dict[str, Any]]:
+    try:
+        doctors = client.get_doctors()
+        return {doc["id"]: doc for doc in doctors}
+    except APIError:
+        return {}
+
+
+def _format_api_appointment(
+    apt: Dict[str, Any],
+    doctors_map: Dict[int, Dict[str, Any]],
+) -> Dict[str, Any]:
+    doc = doctors_map.get(apt["doctor_id"], {})
+    return {
+        "id": apt["id"],
+        "patient_id": apt["patient_id"],
+        "booking_code": apt["id"],
+        "doctor_name": doc.get("name", f"Врач #{apt['doctor_id']}"),
+        "specialty_name": doc.get("specialty", "Специалист"),
+        "cabinet": "Не указан",
+        "date": apt["date"],
+        "time": apt["time"],
+        "status": apt["status"],
+    }
+
+
 def find_patient_appointments(
     phone: str = "",
     booking_code: str = "",
@@ -133,7 +166,7 @@ def find_patient_appointments(
 ) -> List[Dict[str, Any]]:
     """
     Идентификация пациента и получение списка его записей.
-    На Этапе 7 мок будет заменён на HTTP-запрос к внешнему API.
+    В режиме SCHEDULE_SOURCE=api обращается к внешнему API через APIClient.
     """
     if simulate_error:
         raise CancelServiceError(
@@ -145,6 +178,32 @@ def find_patient_appointments(
     code = (booking_code or "").strip()
     pid = parse_patient_id(patient_id)
 
+    if _use_api():
+        if pid is None:
+            raise ValidationError("Для поиска записей в системе укажите ID пациента.")
+
+        try:
+            client = APIClient()
+            raw_appointments = client.search_appointments(pid)
+        except APIError as exc:
+            if exc.status_code == 400:
+                raise ValidationError(str(exc)) from None
+            raise CancelServiceError(
+                f"Не удалось получить записи от МИС: {exc}"
+            ) from None
+
+        if code:
+            raw_appointments = [
+                apt for apt in raw_appointments if apt["id"] == code
+            ]
+
+        if not raw_appointments:
+            raise AppointmentNotFoundError("Активные записи по указанным данным не найдены.")
+
+        doctors_map = _get_doctors_map(client)
+        return [_format_api_appointment(apt, doctors_map) for apt in raw_appointments]
+
+    # Режим mock
     if not norm_phone and not code and pid is None:
         raise ValidationError("Укажите ID пациента, номер талона или номер телефона.")
 
@@ -182,6 +241,7 @@ def cancel_patient_appointment(
 ) -> Dict[str, Any]:
     """
     Отмена конкретной записи с проверкой прав пациента.
+    В режиме SCHEDULE_SOURCE=api отправляет DELETE /appointments/<id> через APIClient.
     """
     if simulate_error:
         raise CancelServiceError(
@@ -195,6 +255,29 @@ def cancel_patient_appointment(
 
     if not apt_id:
         raise ValidationError("Не указан идентификатор записи.")
+
+    if _use_api():
+        if pid is None:
+            raise ValidationError("Для отмены записи требуется ID пациента.")
+
+        try:
+            client = APIClient()
+            cancelled = client.cancel_appointment(apt_id, pid)
+        except APIError as exc:
+            if exc.status_code == 400 or "Некорректный ID записи" in str(exc):
+                raise ValidationError(str(exc)) from None
+            if exc.status_code == 404:
+                raise AppointmentNotFoundError("Запись не найдена или принадлежит другому пациенту.") from None
+            if exc.status_code == 409:
+                raise AppointmentAlreadyCancelledError("Эта запись уже была отменена ранее.") from None
+            raise CancelServiceError(
+                f"Не удалось отменить запись в МИС: {exc}"
+            ) from None
+
+        doctors_map = _get_doctors_map(client)
+        return _format_api_appointment(cancelled, doctors_map)
+
+    # Режим mock
     if not norm_phone and not code and pid is None:
         raise ValidationError("Для отмены требуется ID пациента, номер талона или телефон.")
 
