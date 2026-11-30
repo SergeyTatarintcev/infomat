@@ -1,8 +1,7 @@
-
+import re
 import requests
 
 from config import Config
-from uuid import UUID
 
 
 class APIError(Exception):
@@ -19,6 +18,8 @@ class APIError(Exception):
 
 
 class APIClient:
+
+    APPOINTMENT_ID_PATTERN = re.compile(r"[0-9]{6,}")
 
     DOCTOR_SCHEMA = {
         "id": int,
@@ -246,17 +247,19 @@ class APIClient:
         )
 
     def cancel_appointment(self, appointment_id, patient_id):
-        try:
-            appointment_id = str(UUID(str(appointment_id)))
+        if isinstance(appointment_id, bool) or appointment_id is None:
+            raise APIError("Некорректный ID записи")
 
-        except ValueError:
+        appointment_id_str = str(appointment_id).strip()
+
+        if not self.APPOINTMENT_ID_PATTERN.fullmatch(appointment_id_str):
             raise APIError(
                 "Некорректный ID записи"
-            ) from None
+            )
 
         return self._request(
             "DELETE",
-            f"/appointments/{appointment_id}",
+            f"/appointments/{appointment_id_str}",
             json={
                 "patient_id": patient_id
             },

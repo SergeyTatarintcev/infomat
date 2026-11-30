@@ -1,5 +1,5 @@
+import re
 from threading import Lock
-from uuid import uuid4
 from flask import Flask, jsonify, request
 from config import Config
 from datetime import date, timedelta
@@ -7,9 +7,10 @@ from hmac import compare_digest
 from time import sleep
 
 
-
 app = Flask(__name__)
 app.json.ensure_ascii = False
+
+APPOINTMENT_ID_PATTERN = re.compile(r"[0-9]{6,}")
 
 
 if not Config.API_TOKEN:
@@ -85,8 +86,10 @@ for doctor in doctors:
             slot_id += 1
 
 appointments = []
+next_appointment_id = 100000
 
 appointments_lock = Lock()
+
 
 @app.route("/doctors", methods=["GET"])
 def get_doctors():
@@ -134,6 +137,8 @@ def get_schedule():
 
 @app.route("/appointments", methods=["POST"])
 def create_appointment():
+    global next_appointment_id
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -171,8 +176,11 @@ def create_appointment():
                 "error": "Приём уже занят"
             }), 409
 
+        appointment_id = str(next_appointment_id)
+        next_appointment_id += 1
+
         appointment = {
-            "id": str(uuid4()),
+            "id": appointment_id,
             "patient_id": patient_id,
             "slot_id": slot_id,
             "doctor_id": slot["doctor_id"],
@@ -216,6 +224,11 @@ def search_appointments():
 
 @app.route("/appointments/<appointment_id>", methods=["DELETE"])
 def cancel_appointment(appointment_id):
+    if not APPOINTMENT_ID_PATTERN.fullmatch(appointment_id):
+        return jsonify({
+            "error": "Некорректный ID записи"
+        }), 400
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):

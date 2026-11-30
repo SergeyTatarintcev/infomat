@@ -96,7 +96,7 @@ def parse_patient_id(raw_value: Any) -> Optional[int]:
     """Приводит patient_id к int или возвращает None, если поле не передано."""
     if raw_value is None or raw_value == "":
         return None
-    if isinstance(raw_value, bool):
+    if isinstance(raw_value, bool) or not isinstance(raw_value, (int, str)):
         raise ValidationError("ID пациента должен быть целым числом.")
     try:
         pid = int(raw_value)

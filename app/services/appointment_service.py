@@ -42,7 +42,7 @@ def validate_booking_input(
     time_str: Any = "",
 ) -> BookingPayload:
     """Проверяет корректность введённых данных пациента и параметров талона."""
-    patient_str = str(raw_patient_id or "").strip()
+    patient_str = str(raw_patient_id if raw_patient_id is not None else "").strip()
     if not patient_str:
         raise AppointmentBookingError(
             "Введите идентификатор пациента (ID карты / полиса).",
