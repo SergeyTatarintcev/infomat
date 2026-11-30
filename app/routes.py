@@ -2,10 +2,11 @@ from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 
-from app.services.schedule_service import (
-    ScheduleServiceError,
-    get_doctor_schedule,
-    get_schedule_catalog,
+from app.services.appointment_service import (
+    AppointmentBookingError,
+    book_patient_appointment,
+    validate_booking_input,
+    verify_existing_booking,
 )
 from app.services.cancel_service import (
     AppointmentAlreadyCancelledError,
@@ -16,6 +17,11 @@ from app.services.cancel_service import (
     cancel_patient_appointment,
     find_patient_appointments,
     mask_identifier,
+)
+from app.services.schedule_service import (
+    ScheduleServiceError,
+    get_doctor_schedule,
+    get_schedule_catalog,
 )
 
 
@@ -66,6 +72,189 @@ def schedule():
     )
 
 
+@main_bp.route("/book")
+def book_appointment():
+    """Этап 4: Экран подтверждения выбранного приёма и ввода данных пациента."""
+    doctor_id = request.args.get("doctor_id", "").strip()
+    date_iso = request.args.get("date", "").strip()
+    slot_id = request.args.get("slot_id", "").strip()
+    slot_time = request.args.get("time", "").strip()
+
+    now = datetime.now()
+
+    doctor_info = None
+    date_label = date_iso
+    load_error = None
+
+    if not doctor_id or not date_iso or not slot_time:
+        load_error = (
+            "Не переданы параметры выбранного приёма. "
+            "Пожалуйста, выберите врача, дату и свободное время в расписании."
+        )
+    else:
+        try:
+            doctor_info = get_doctor_schedule(doctor_id=doctor_id)
+            if doctor_info is None:
+                load_error = "Выбранный врач не найден в актуальном расписании."
+            else:
+                matched_date = next(
+                    (
+                        item
+                        for item in doctor_info.get("dates", [])
+                        if item.get("iso") == date_iso
+                    ),
+                    None,
+                )
+                if matched_date:
+                    date_label = f"{matched_date['human_date']} ({matched_date['weekday']})"
+        except ScheduleServiceError as exc:
+            current_app.logger.error(
+                "Ошибка загрузки данных врача при переходе на запись (doctor_id=%s): %s",
+                doctor_id,
+                exc,
+            )
+            load_error = str(exc)
+
+    current_app.logger.info(
+        "Открыт экран оформления записи (/book, doctor_id=%s, date=%s, time=%s).",
+        doctor_id,
+        date_iso,
+        slot_time,
+    )
+
+    return render_template(
+        "book.html",
+        current_time=now.strftime("%H:%M"),
+        current_date=now.strftime("%d.%m.%Y"),
+        doctor=doctor_info,
+        doctor_id=doctor_id,
+        date_iso=date_iso,
+        date_label=date_label,
+        slot_id=slot_id,
+        slot_time=slot_time,
+        load_error=load_error,
+    )
+
+
+@main_bp.route("/api/appointments", methods=["POST"])
+def api_create_appointment():
+    """Этап 4: JSON-endpoint оформления записи пациента на приём."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(
+            {
+                "status": "error",
+                "message": "Некорректный формат запроса.",
+            }
+        ), 400
+
+    try:
+        payload = validate_booking_input(
+            raw_patient_id=data.get("patient_id"),
+            raw_slot_id=data.get("slot_id"),
+            doctor_id=data.get("doctor_id"),
+            date_iso=data.get("date"),
+            time_str=data.get("time"),
+        )
+        appointment = book_patient_appointment(payload)
+
+        current_app.logger.info(
+            "Успешно оформлена запись на приём (appointment_id=%s, slot_id=%s).",
+            appointment.get("id"),
+            appointment.get("slot_id"),
+        )
+
+        return jsonify(
+            {
+                "status": "ok",
+                "appointment": appointment,
+            }
+        ), 201
+
+    except AppointmentBookingError as exc:
+        current_app.logger.warning(
+            "Ошибка при оформлении записи (status=%s, outcome_unknown=%s): %s",
+            exc.status_code,
+            exc.outcome_unknown,
+            exc,
+        )
+        http_status = exc.status_code if exc.status_code in (400, 404, 409) else 502
+        return jsonify(
+            {
+                "status": "error",
+                "message": str(exc),
+                "slot_conflict": exc.slot_conflict,
+                "outcome_unknown": exc.outcome_unknown,
+            }
+        ), http_status
+
+
+@main_bp.route("/api/appointments/check", methods=["POST"])
+def api_check_appointment():
+    """Этап 4: Проверка результата операции записи при неопределённом исходе."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(
+            {
+                "status": "error",
+                "message": "Некорректный формат запроса.",
+            }
+        ), 400
+
+    try:
+        payload = validate_booking_input(
+            raw_patient_id=data.get("patient_id"),
+            raw_slot_id=data.get("slot_id"),
+            doctor_id=data.get("doctor_id"),
+            date_iso=data.get("date"),
+            time_str=data.get("time"),
+        )
+        existing = verify_existing_booking(payload)
+
+        if existing is not None:
+            current_app.logger.info(
+                "Подтверждена ранее созданная запись при проверке (appointment_id=%s, slot_id=%s).",
+                existing.get("id"),
+                existing.get("slot_id"),
+            )
+            return jsonify(
+                {
+                    "status": "ok",
+                    "found": True,
+                    "appointment": existing,
+                }
+            ), 200
+
+        current_app.logger.info(
+            "Проверка подтвердила отсутствие записи (slot_id=%s); повторная отправка разрешена.",
+            payload.slot_id,
+        )
+        return jsonify(
+            {
+                "status": "ok",
+                "found": False,
+                "message": (
+                    "Запись в медицинской системе не найдена. "
+                    "Теперь можно безопасно повторить отправку."
+                ),
+            }
+        ), 200
+
+    except AppointmentBookingError as exc:
+        current_app.logger.warning(
+            "Ошибка при проверке статуса записи: %s",
+            exc,
+        )
+        http_status = exc.status_code if exc.status_code in (400, 404, 409) else 502
+        return jsonify(
+            {
+                "status": "error",
+                "message": str(exc),
+                "outcome_unknown": True,
+            }
+        ), http_status
+
+
 @main_bp.route("/api/schedule")
 def api_schedule():
     """JSON-endpoint получения списка специализаций, врачей и расписания."""
@@ -83,7 +272,6 @@ def api_schedule():
                 if doctor["specialty_id"] == specialty_id
             ]
 
-        # Формируем краткую сводку для списка врачей
         doctor_cards = []
 
         for doc in doctors:
