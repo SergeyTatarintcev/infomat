@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+
+{% block title %}Запись на приём — Информационный терминал{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/book.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="booking-screen" aria-labelledby="booking-page-title">
+  <!-- Верхняя панель навигации -->
+  <div class="booking-topbar">
+    <a href="{{ url_for('main.schedule') }}" class="btn-back" id="btn-back-schedule">
+      <span aria-hidden="true">←</span>
+      <span>К расписанию</span>
+    </a>
+
+    <div class="booking-title-wrap">
+      <h1 id="booking-page-title">Подтверждение записи на приём</h1>
+      <p class="screen-subtitle">Проверьте выбранный приём и введите идентификатор пациента</p>
+    </div>
+  </div>
+
+  {% if load_error or not doctor %}
+  <!-- Ошибка отсутствия или недоступности выбранного приёма -->
+  <div class="booking-card is-error-state" role="alert">
+    <div class="state-badge-icon is-danger" aria-hidden="true">✕</div>
+    <h2 class="state-title">Не удалось открыть форму записи</h2>
+    <p class="state-desc">
+      {{ load_error or "Параметры выбранного талона устарели. Вернитесь к расписанию и выберите время заново." }}
+    </p>
+    <div class="state-actions">
+      <a href="{{ url_for('main.schedule') }}" class="btn-primary-lg">
+        Перейти к расписанию врачей
+      </a>
+      <a href="{{ url_for('main.index') }}" class="btn-secondary-lg">
+        На главный экран
+      </a>
+    </div>
+  </div>
+  {% else %}
+  <!-- Основная форма оформления записи -->
+  <div class="booking-workspace" id="booking-form-container">
+    <!-- Левая колонка: Сводка выбранного приёма -->
+    <aside class="summary-card" aria-labelledby="summary-heading">
+      <div class="card-kicker">Выбранный приём</div>
+      <h2 id="summary-heading" class="doctor-fullname">{{ doctor.full_name }}</h2>
+      <div class="doctor-spec">{{ doctor.specialty_name }}</div>
+
+      <dl class="appointment-meta-list">
+        <div class="meta-row">
+          <dt>Дата приёма</dt>
+          <dd class="tabular-nums">{{ date_label }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Время приёма</dt>
+          <dd class="meta-highlight tabular-nums">{{ slot_time }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Кабинет</dt>
+          <dd>{{ doctor.cabinet }}</dd>
+        </div>
+        <div class="meta-row">
+          <dt>Отделение / участок</dt>
+          <dd>{{ doctor.area }}</dd>
+        </div>
+      </dl>
+
+      <div class="summary-hint">
+        Пожалуйста, подойдите к кабинету за 10 минут до начала приёма с паспортом и полисом ОМС.
+      </div>
+    </aside>
+
+    <!-- Правая колонка: Ввод ID пациента и отправка запроса -->
+    <div class="form-card">
+      <form id="appointment-booking-form" novalidate>
+        <input type="hidden" id="field-doctor-id" value="{{ doctor_id }}">
+        <input type="hidden" id="field-date-iso" value="{{ date_iso }}">
+        <input type="hidden" id="field-slot-id" value="{{ slot_id }}">
+        <input type="hidden" id="field-slot-time" value="{{ slot_time }}">
+
+        <div class="form-group">
+          <label for="patient-id-input" class="form-label">
+            Идентификатор пациента (ID)
+          </label>
+          <p class="form-help">
+            Введите числовой номер карты пациента (например, <strong class="tabular-nums">1001</strong>)
+          </p>
+
+          <div class="input-wrap">
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="off"
+              maxlength="12"
+              id="patient-id-input"
+              name="patient_id"
+              class="patient-input tabular-nums"
+              placeholder="Введите ID пациента"
+              aria-describedby="patient-id-error"
+              required
+            >
+            <button
+              type="button"
+              class="btn-clear-input"
+              id="btn-clear-patient-id"
+              aria-label="Очистить поле ввода"
+              hidden
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="field-error" id="patient-id-error" hidden role="alert"></div>
+        </div>
+
+        <!-- Сенсорная цифровая клавиатура для терминала -->
+        <div class="kiosk-numpad" role="group" aria-label="Цифровая клавиатура ввода ID пациента">
+          <button type="button" class="numpad-key tabular-nums" data-digit="1">1</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="2">2</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="3">3</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="4">4</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="5">5</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="6">6</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="7">7</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="8">8</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="9">9</button>
+          <button type="button" class="numpad-key is-action" data-action="clear">Сброс</button>
+          <button type="button" class="numpad-key tabular-nums" data-digit="0">0</button>
+          <button type="button" class="numpad-key is-action" data-action="backspace" aria-label="Удалить последнюю цифру">⌫</button>
+        </div>
+
+        <!-- Сообщение об ошибке от сервера / внешнего API -->
+        <div class="api-error-banner" id="booking-api-error" hidden role="alert">
+          <div class="api-error-icon" aria-hidden="true">✕</div>
+          <div class="api-error-body">
+            <div class="api-error-title" id="booking-api-error-title">Не удалось оформить запись</div>
+            <div class="api-error-text" id="booking-api-error-text"></div>
+            <div class="api-error-actions">
+              <button
+                type="button"
+                class="btn-verify-status"
+                id="btn-verify-booking"
+                hidden
+              >
+                Проверить статус записи
+              </button>
+              <a
+                href="{{ url_for('main.schedule') }}"
+                class="btn-choose-another"
+                id="btn-choose-another-slot"
+                hidden
+              >
+                Выбрать другое время
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Кнопка подтверждения с защитой от многократного нажатия -->
+        <div class="form-actions">
+          <button type="submit" class="btn-submit-booking" id="btn-submit-booking">
+            <span class="btn-spinner" id="submit-spinner" hidden aria-hidden="true"></span>
+            <span id="submit-btn-label">Подтвердить запись на приём</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Экран успешного подтверждения записи -->
+  <div class="booking-card is-success-state" id="booking-success-card" hidden role="status" aria-live="polite">
+    <div class="state-badge-icon is-success" aria-hidden="true">✓</div>
+    <h2 class="state-title">Запись успешно оформлена</h2>
+    <p class="state-desc">
+      Сохраните номер талона — он понадобится при обращении в поликлинику или отмене приёма.
+    </p>
+
+    <div class="ticket-box">
+      <div class="ticket-number-row">
+        <span class="ticket-label">Номер талона (ID записи)</span>
+        <strong class="ticket-id tabular-nums" id="confirmed-appointment-id">—</strong>
+      </div>
+
+      <div class="ticket-details-grid">
+        <div class="ticket-cell">
+          <span>Пациент (ID)</span>
+          <strong class="tabular-nums" id="confirmed-patient-id">—</strong>
+        </div>
+        <div class="ticket-cell">
+          <span>Врач</span>
+          <strong>{{ doctor.full_name }} ({{ doctor.specialty_name }})</strong>
+        </div>
+        <div class="ticket-cell">
+          <span>Дата и время</span>
+          <strong class="tabular-nums">{{ date_label }}, {{ slot_time }}</strong>
+        </div>
+        <div class="ticket-cell">
+          <span>Кабинет</span>
+          <strong>{{ doctor.cabinet }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="state-actions">
+      <a href="{{ url_for('main.index') }}" class="btn-primary-lg" id="btn-finish-home">
+        Завершить и вернуться на главный экран
+      </a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const form = document.getElementById("appointment-booking-form");
+    if (!form) return;
+
+    const patientInput = document.getElementById("patient-id-input");
+    const clearInputBtn = document.getElementById("btn-clear-patient-id");
+    const fieldErrorEl = document.getElementById("patient-id-error");
+
+    const submitBtn = document.getElementById("btn-submit-booking");
+    const submitSpinner = document.getElementById("submit-spinner");
+    const submitLabel = document.getElementById("submit-btn-label");
+
+    const apiErrorBanner = document.getElementById("booking-api-error");
+    const apiErrorTitle = document.getElementById("booking-api-error-title");
+    const apiErrorText = document.getElementById("booking-api-error-text");
+    const verifyBookingBtn = document.getElementById("btn-verify-booking");
+    const chooseAnotherBtn = document.getElementById("btn-choose-another-slot");
+
+    const formContainer = document.getElementById("booking-form-container");
+    const successCard = document.getElementById("booking-success-card");
+    const confirmedIdEl = document.getElementById("confirmed-appointment-id");
+    const confirmedPatientEl = document.getElementById("confirmed-patient-id");
+    const backBtn = document.getElementById("btn-back-schedule");
+
+    // Флаги защиты от дублирования запросов
+    let isSubmitting = false;
+    let isCompleted = false;
+    let isUncertainOutcome = false;
+    let lastRequestBody = null;
+
+    function syncClearButton() {
+      clearInputBtn.hidden =
+        patientInput.value.length === 0 ||
+        isSubmitting ||
+        isCompleted ||
+        isUncertainOutcome;
+    }
+
+    function showFieldError(message) {
+      fieldErrorEl.textContent = message;
+      fieldErrorEl.hidden = false;
+      patientInput.classList.add("is-invalid");
+      patientInput.setAttribute("aria-invalid", "true");
+    }
+
+    function clearFieldError() {
+      fieldErrorEl.textContent = "";
+      fieldErrorEl.hidden = true;
+      patientInput.classList.remove("is-invalid");
+      patientInput.removeAttribute("aria-invalid");
+    }
+
+    function validatePatientId() {
+      const raw = patientInput.value.trim();
+      if (!raw) {
+        showFieldError("Пожалуйста, введите числовой ID пациента.");
+        return null;
+      }
+      if (!/^\d+$/.test(raw)) {
+        showFieldError("ID пациента должен состоять только из цифр.");
+        return null;
+      }
+      const numericId = Number(raw);
+      if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+        showFieldError("ID пациента должен быть положительным числом.");
+        return null;
+      }
+      clearFieldError();
+      return numericId;
+    }
+
+    function setSubmittingState(active) {
+      isSubmitting = active;
+      submitBtn.disabled = active;
+      patientInput.readOnly = active;
+      submitSpinner.hidden = !active;
+      submitLabel.textContent = active
+        ? "Оформляем запись…"
+        : "Подтвердить запись на приём";
+
+      document.querySelectorAll(".numpad-key").forEach((keyBtn) => {
+        keyBtn.disabled = active;
+      });
+      syncClearButton();
+    }
+
+    function lockUncertainState(title, message) {
+      isSubmitting = false;
+      isUncertainOutcome = true;
+
+      submitBtn.disabled = true;
+      submitSpinner.hidden = true;
+      submitLabel.textContent = "Повторная отправка заблокирована";
+      patientInput.readOnly = true;
+
+      document.querySelectorAll(".numpad-key").forEach((keyBtn) => {
+        keyBtn.disabled = true;
+      });
+      syncClearButton();
+
+      apiErrorTitle.textContent = title;
+      apiErrorText.textContent = message;
+      chooseAnotherBtn.hidden = true;
+      verifyBookingBtn.hidden = false;
+      verifyBookingBtn.disabled = false;
+      verifyBookingBtn.textContent = "Проверить статус записи";
+      apiErrorBanner.hidden = false;
+    }
+
+    function showSuccessTicket(appointment, fallbackPatientId) {
+      isCompleted = true;
+      isSubmitting = false;
+      isUncertainOutcome = false;
+
+      confirmedIdEl.textContent = appointment.id || "—";
+      confirmedPatientEl.textContent = String(
+        appointment.patient_id || fallbackPatientId
+      );
+
+      formContainer.hidden = true;
+      if (backBtn) {
+        backBtn.hidden = true;
+      }
+      successCard.hidden = false;
+    }
+
+    // Фильтрация ввода с физической клавиатуры
+    patientInput.addEventListener("input", () => {
+      if (isSubmitting || isCompleted || isUncertainOutcome) return;
+      const digitsOnly = patientInput.value.replace(/\D+/g, "");
+      if (patientInput.value !== digitsOnly) {
+        patientInput.value = digitsOnly;
+      }
+      syncClearButton();
+      if (digitsOnly.length > 0) {
+        clearFieldError();
+      }
+      apiErrorBanner.hidden = true;
+    });
+
+    clearInputBtn.addEventListener("click", () => {
+      if (isSubmitting || isCompleted || isUncertainOutcome) return;
+      patientInput.value = "";
+      syncClearButton();
+      clearFieldError();
+      apiErrorBanner.hidden = true;
+      patientInput.focus();
+    });
+
+    // Обработка нажатий сенсорной цифровой клавиатуры
+    document.querySelectorAll(".numpad-key").forEach((key) => {
+      key.addEventListener("click", () => {
+        if (isSubmitting || isCompleted || isUncertainOutcome) return;
+
+        const digit = key.getAttribute("data-digit");
+        const action = key.getAttribute("data-action");
+
+        if (digit !== null) {
+          if (patientInput.value.length < 12) {
+            patientInput.value += digit;
+          }
+        } else if (action === "clear") {
+          patientInput.value = "";
+        } else if (action === "backspace") {
+          patientInput.value = patientInput.value.slice(0, -1);
+        }
+
+        syncClearButton();
+        clearFieldError();
+        apiErrorBanner.hidden = true;
+      });
+    });
+
+    // Предварительная проверка статуса записи после обрыва соединения
+    verifyBookingBtn.addEventListener("click", async () => {
+      if (!lastRequestBody || isCompleted) return;
+
+      verifyBookingBtn.disabled = true;
+      verifyBookingBtn.textContent = "Проверяем статус…";
+
+      try {
+        const response = await fetch("/api/appointments/check", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify(lastRequestBody),
+        });
+
+        const payload = await response.json();
+
+        if (!response.ok || payload.status !== "ok") {
+          apiErrorTitle.textContent = "Не удалось проверить статус записи";
+          apiErrorText.textContent =
+            payload.message ||
+            "Связь с медицинской системой ещё не восстановлена. Повторная отправка остаётся заблокированной.";
+          verifyBookingBtn.disabled = false;
+          verifyBookingBtn.textContent = "Проверить статус записи";
+          return;
+        }
+
+        if (payload.found && payload.appointment) {
+          showSuccessTicket(payload.appointment, lastRequestBody.patient_id);
+          return;
+        }
+
+        // Медицинское API подтвердило отсутствие записи — разблокируем повторную отправку
+        isUncertainOutcome = false;
+        verifyBookingBtn.hidden = true;
+        setSubmittingState(false);
+
+        apiErrorTitle.textContent = "Запись не была создана";
+        apiErrorText.textContent =
+          payload.message ||
+          "Проверка подтвердила, что талон не оформлен. Теперь можно безопасно повторить отправку.";
+      } catch (err) {
+        apiErrorTitle.textContent = "Нет связи с сервером терминала";
+        apiErrorText.textContent =
+          "Проверка статуса не удалась из-за отсутствия соединения. Повторная отправка остаётся заблокированной.";
+        verifyBookingBtn.disabled = false;
+        verifyBookingBtn.textContent = "Проверить статус записи";
+      }
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      // Защита от повторного/многократного нажатия и отправки при неопределённом исходе
+      if (isSubmitting || isCompleted || isUncertainOutcome) {
+        return;
+      }
+
+      apiErrorBanner.hidden = true;
+      chooseAnotherBtn.hidden = true;
+      verifyBookingBtn.hidden = true;
+
+      const patientId = validatePatientId();
+      if (patientId === null) {
+        patientInput.focus();
+        return;
+      }
+
+      setSubmittingState(true);
+
+      const requestBody = {
+        patient_id: patientId,
+        slot_id: document.getElementById("field-slot-id").value,
+        doctor_id: document.getElementById("field-doctor-id").value,
+        date: document.getElementById("field-date-iso").value,
+        time: document.getElementById("field-slot-time").value,
+      };
+      lastRequestBody = requestBody;
+
+      try {
+        const response = await fetch("/api/appointments", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify(requestBody),
+        });
+
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (parseErr) {
+          // Ответ от сервера оборвался при передаче — исход операции неизвестен
+          lockUncertainState(
+            "Требуется проверка статуса записи",
+            "Ответ от сервера терминала получен не полностью. Повторная отправка заблокирована до проверки результата операции."
+          );
+          return;
+        }
+
+        if (!response.ok || payload.status !== "ok") {
+          if (payload.outcome_unknown) {
+            lockUncertainState(
+              "Требуется проверка статуса записи",
+              payload.message ||
+                "Связь с медицинской системой прервалась. Повторная отправка заблокирована до проверки результата операции."
+            );
+            return;
+          }
+
+          apiErrorTitle.textContent = "Не удалось оформить запись";
+          apiErrorText.textContent =
+            payload.message || "Произошла ошибка при обращении к медицинской системе.";
+          chooseAnotherBtn.hidden = !Boolean(payload.slot_conflict);
+          apiErrorBanner.hidden = false;
+          setSubmittingState(false);
+          return;
+        }
+
+        // Успешное оформление записи
+        showSuccessTicket(payload.appointment || {}, patientId);
+      } catch (err) {
+        // При обрыве соединения между браузером и Flask блокируем повторную отправку без проверки результата
+        lockUncertainState(
+          "Соединение с сервером прервано",
+          "Запрос мог успеть дойти до медицинской системы. Повторная отправка заблокирована — нажмите «Проверить статус записи» или обратитесь в регистратуру."
+        );
+      }
+    });
+  })();
+</script>
+{% endblock %}

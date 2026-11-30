@@ -487,21 +487,17 @@
       ) return;
 
       const slot = state.selectedSlot;
+      const params = new URLSearchParams({
+        doctor_id: state.selectedDoctorData.id,
+        date: state.selectedDateIso,
+        time: slot.time,
+      });
 
-      if (slot.slot_id == null) {
-        stage4PlaceholderEl.textContent =
-          "Для этого режима расписания запись пока недоступна.";
-
-        stage4PlaceholderEl.hidden = false;
-        return;
+      if (slot.slot_id != null) {
+        params.set("slot_id", String(slot.slot_id));
       }
 
-      stage4PlaceholderEl.textContent =
-        `Выбран талон: ${slot.time}. ` +
-        `slot_id: ${slot.slot_id}. ` +
-        `Экран оформления записи будет подключён на Этапе 4.`;
-
-      stage4PlaceholderEl.hidden = false;
+      window.location.href = "/book?" + params.toString();
     });
 
 
