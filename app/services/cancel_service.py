@@ -117,7 +117,10 @@ def _is_owner(
         return True
     if norm_phone and appointment["phone"] == norm_phone:
         return True
-    if booking_code and appointment["booking_code"] == booking_code:
+    if booking_code and (
+        appointment["booking_code"] == booking_code
+        or appointment["id"] == booking_code
+    ):
         return True
     return False
 
@@ -143,7 +146,7 @@ def find_patient_appointments(
     pid = parse_patient_id(patient_id)
 
     if not norm_phone and not code and pid is None:
-        raise ValidationError("Укажите ID пациента, номер телефона или код записи.")
+        raise ValidationError("Укажите ID пациента, номер талона или номер телефона.")
 
     if norm_phone and len(norm_phone) != 11:
         raise ValidationError("Введите корректный номер телефона (11 цифр).")
@@ -193,7 +196,7 @@ def cancel_patient_appointment(
     if not apt_id:
         raise ValidationError("Не указан идентификатор записи.")
     if not norm_phone and not code and pid is None:
-        raise ValidationError("Для отмены требуется ID пациента, телефон или код записи.")
+        raise ValidationError("Для отмены требуется ID пациента, номер талона или телефон.")
 
     for apt in _MOCK_APPOINTMENTS:
         if apt["id"] != apt_id:
