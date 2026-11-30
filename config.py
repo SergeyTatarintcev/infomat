@@ -66,7 +66,7 @@ class Config:
     )
 
     SCHEDULE_SOURCE = os.environ.get(
-        "SCHEDULE_SOURCE", "mock"
+        "SCHEDULE_SOURCE", "api"
     )
 
     # Настройки логирования
