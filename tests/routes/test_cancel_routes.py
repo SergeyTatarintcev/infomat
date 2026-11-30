@@ -57,7 +57,7 @@ def test_confirm_twice_returns_409(client, mock_api_server, booked_appointment):
 
 def test_confirm_unknown_returns_404(client, mock_api_server):
     resp = client.post("/api/cancel/confirm", json={
-        "appointment_id": "00000000-0000-0000-0000-000000000000",
+        "appointment_id": "999999",
         "patient_id": 1001,
     })
     assert resp.status_code == 404

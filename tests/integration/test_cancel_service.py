@@ -59,14 +59,15 @@ def test_cancel_twice_raises(booked_appointment):
 def test_cancel_unknown_raises_not_found(mock_api_server):
     with pytest.raises(AppointmentNotFoundError):
         cancel_patient_appointment(
-            "00000000-0000-0000-0000-000000000000",
+            "999999",
             patient_id=1001,
         )
 
 
-def test_cancel_invalid_id_raises_validation(booked_appointment):
+@pytest.mark.parametrize("bad_id", ["not-a-uuid", "12345", "apt-1001"])
+def test_cancel_invalid_id_raises_validation(booked_appointment, bad_id):
     with pytest.raises(ValidationError):
-        cancel_patient_appointment("not-a-uuid", patient_id=1001)
+        cancel_patient_appointment(bad_id, patient_id=1001)
 
 
 def test_cancel_without_patient_id_raises(booked_appointment):
