@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, render_template, request
@@ -30,7 +31,7 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def index():
-    """Главная страница информационного терминала (Инфомат)."""
+    """Главная страница информационного терминала."""
     current_app.logger.info("Открыта главная страница инфомата (/).")
 
     now = datetime.now()
@@ -94,6 +95,7 @@ def book_appointment():
     else:
         try:
             doctor_info = get_doctor_schedule(doctor_id=doctor_id)
+
             if doctor_info is None:
                 load_error = "Выбранный врач не найден в актуальном расписании."
             else:
@@ -105,22 +107,21 @@ def book_appointment():
                     ),
                     None,
                 )
+
                 if matched_date:
-                    date_label = f"{matched_date['human_date']} ({matched_date['weekday']})"
+                    date_label = (
+                        f"{matched_date['human_date']} "
+                        f"({matched_date['weekday']})"
+                    )
+
         except ScheduleServiceError as exc:
             current_app.logger.error(
-                "Ошибка загрузки данных врача при переходе на запись (doctor_id=%s): %s",
-                doctor_id,
+                "Ошибка загрузки данных врача при переходе на запись: %s",
                 exc,
             )
             load_error = str(exc)
 
-    current_app.logger.info(
-        "Открыт экран оформления записи (/book, doctor_id=%s, date=%s, time=%s).",
-        doctor_id,
-        date_iso,
-        slot_time,
-    )
+    current_app.logger.info("Открыт экран оформления записи (/book).")
 
     return render_template(
         "book.html",
@@ -140,13 +141,15 @@ def book_appointment():
 def api_create_appointment():
     """Этап 4: JSON-endpoint оформления записи пациента на приём."""
     data = request.get_json(silent=True)
+
     if not isinstance(data, dict):
-        return jsonify(
-            {
-                "status": "error",
-                "message": "Некорректный формат запроса.",
-            }
-        ), 400
+        current_app.logger.warning(
+            "Получен некорректный формат запроса на запись."
+        )
+        return jsonify({
+            "status": "error",
+            "message": "Некорректный формат запроса.",
+        }), 400
 
     try:
         payload = validate_booking_input(
@@ -156,20 +159,17 @@ def api_create_appointment():
             date_iso=data.get("date"),
             time_str=data.get("time"),
         )
+
         appointment = book_patient_appointment(payload)
 
         current_app.logger.info(
-            "Успешно оформлена запись на приём (appointment_id=%s, slot_id=%s).",
-            appointment.get("id"),
-            appointment.get("slot_id"),
+            "Запись на приём успешно оформлена."
         )
 
-        return jsonify(
-            {
-                "status": "ok",
-                "appointment": appointment,
-            }
-        ), 201
+        return jsonify({
+            "status": "ok",
+            "appointment": appointment,
+        }), 201
 
     except AppointmentBookingError as exc:
         current_app.logger.warning(
@@ -178,28 +178,34 @@ def api_create_appointment():
             exc.outcome_unknown,
             exc,
         )
-        http_status = exc.status_code if exc.status_code in (400, 404, 409) else 502
-        return jsonify(
-            {
-                "status": "error",
-                "message": str(exc),
-                "slot_conflict": exc.slot_conflict,
-                "outcome_unknown": exc.outcome_unknown,
-            }
-        ), http_status
+
+        http_status = (
+            exc.status_code
+            if exc.status_code in (400, 404, 409)
+            else 502
+        )
+
+        return jsonify({
+            "status": "error",
+            "message": str(exc),
+            "slot_conflict": exc.slot_conflict,
+            "outcome_unknown": exc.outcome_unknown,
+        }), http_status
 
 
 @main_bp.route("/api/appointments/check", methods=["POST"])
 def api_check_appointment():
     """Этап 4: Проверка результата операции записи при неопределённом исходе."""
     data = request.get_json(silent=True)
+
     if not isinstance(data, dict):
-        return jsonify(
-            {
-                "status": "error",
-                "message": "Некорректный формат запроса.",
-            }
-        ), 400
+        current_app.logger.warning(
+            "Получен некорректный формат запроса на проверку записи."
+        )
+        return jsonify({
+            "status": "error",
+            "message": "Некорректный формат запроса.",
+        }), 400
 
     try:
         payload = validate_booking_input(
@@ -209,50 +215,50 @@ def api_check_appointment():
             date_iso=data.get("date"),
             time_str=data.get("time"),
         )
+
         existing = verify_existing_booking(payload)
 
         if existing is not None:
             current_app.logger.info(
-                "Подтверждена ранее созданная запись при проверке (appointment_id=%s, slot_id=%s).",
-                existing.get("id"),
-                existing.get("slot_id"),
+                "Подтверждена ранее созданная запись при проверке."
             )
-            return jsonify(
-                {
-                    "status": "ok",
-                    "found": True,
-                    "appointment": existing,
-                }
-            ), 200
+
+            return jsonify({
+                "status": "ok",
+                "found": True,
+                "appointment": existing,
+            }), 200
 
         current_app.logger.info(
-            "Проверка подтвердила отсутствие записи (slot_id=%s); повторная отправка разрешена.",
-            payload.slot_id,
+            "Проверка подтвердила отсутствие записи; повторная отправка разрешена."
         )
-        return jsonify(
-            {
-                "status": "ok",
-                "found": False,
-                "message": (
-                    "Запись в медицинской системе не найдена. "
-                    "Теперь можно безопасно повторить отправку."
-                ),
-            }
-        ), 200
+
+        return jsonify({
+            "status": "ok",
+            "found": False,
+            "message": (
+                "Запись в медицинской системе не найдена. "
+                "Теперь можно безопасно повторить отправку."
+            ),
+        }), 200
 
     except AppointmentBookingError as exc:
         current_app.logger.warning(
             "Ошибка при проверке статуса записи: %s",
             exc,
         )
-        http_status = exc.status_code if exc.status_code in (400, 404, 409) else 502
-        return jsonify(
-            {
-                "status": "error",
-                "message": str(exc),
-                "outcome_unknown": True,
-            }
-        ), http_status
+
+        http_status = (
+            exc.status_code
+            if exc.status_code in (400, 404, 409)
+            else 502
+        )
+
+        return jsonify({
+            "status": "error",
+            "message": str(exc),
+            "outcome_unknown": True,
+        }), http_status
 
 
 @main_bp.route("/api/schedule")
@@ -290,18 +296,16 @@ def api_schedule():
                     )
                     break
 
-            doctor_cards.append(
-                {
-                    "id": doc["id"],
-                    "full_name": doc["full_name"],
-                    "specialty_id": doc["specialty_id"],
-                    "specialty_name": doc["specialty_name"],
-                    "cabinet": doc["cabinet"],
-                    "area": doc["area"],
-                    "total_free_slots": total_free,
-                    "next_available_date": next_available_date,
-                }
-            )
+            doctor_cards.append({
+                "id": doc["id"],
+                "full_name": doc["full_name"],
+                "specialty_id": doc["specialty_id"],
+                "specialty_name": doc["specialty_name"],
+                "cabinet": doc["cabinet"],
+                "area": doc["area"],
+                "total_free_slots": total_free,
+                "next_available_date": next_available_date,
+            })
 
         current_app.logger.info(
             "Загружен список врачей (специализация=%s, найдено=%d).",
@@ -309,13 +313,11 @@ def api_schedule():
             len(doctor_cards),
         )
 
-        return jsonify(
-            {
-                "status": "ok",
-                "specialties": catalog["specialties"],
-                "doctors": doctor_cards,
-            }
-        )
+        return jsonify({
+            "status": "ok",
+            "specialties": catalog["specialties"],
+            "doctors": doctor_cards,
+        })
 
     except ScheduleServiceError as exc:
         current_app.logger.error(
@@ -323,12 +325,10 @@ def api_schedule():
             exc,
         )
 
-        return jsonify(
-            {
-                "status": "error",
-                "message": str(exc),
-            }
-        ), 502
+        return jsonify({
+            "status": "error",
+            "message": str(exc),
+        }), 502
 
 
 @main_bp.route("/api/schedule/<doctor_id>")
@@ -343,45 +343,39 @@ def api_doctor_schedule(doctor_id: str):
         )
 
         if doctor is None:
-            return jsonify(
-                {
-                    "status": "error",
-                    "message": "Выбранный врач не найден.",
-                }
-            ), 404
+            return jsonify({
+                "status": "error",
+                "message": "Выбранный врач не найден.",
+            }), 404
 
         current_app.logger.info(
-            "Загружено расписание врача id=%s.",
-            doctor_id,
+            "Загружено расписание врача."
         )
 
-        return jsonify(
-            {
-                "status": "ok",
-                "doctor": doctor,
-            }
-        )
+        return jsonify({
+            "status": "ok",
+            "doctor": doctor,
+        })
 
     except ScheduleServiceError as exc:
         current_app.logger.error(
-            "Ошибка получения расписания врача id=%s: %s",
-            doctor_id,
+            "Ошибка получения расписания врача: %s",
             exc,
         )
 
-        return jsonify(
-            {
-                "status": "error",
-                "message": str(exc),
-            }
-        ), 502
+        return jsonify({
+            "status": "error",
+            "message": str(exc),
+        }), 502
 
 
 @main_bp.route("/cancel")
 def cancel_page():
     """Этап 5: Страница поиска и отмены записи."""
     current_app.logger.info("Открыт раздел «Отменить запись» (/cancel).")
+
     now = datetime.now()
+
     return render_template(
         "cancel.html",
         current_time=now.strftime("%H:%M"),
@@ -393,17 +387,22 @@ def cancel_page():
 def api_cancel_search():
     """JSON-endpoint поиска записей пациента для отмены."""
     payload = request.get_json(silent=True) or {}
+
     phone = str(payload.get("phone", ""))
     booking_code = str(payload.get("booking_code", ""))
     patient_id = payload.get("patient_id")
+
     simulate_error = (
         request.args.get("simulate_error", "0") == "1"
         or bool(payload.get("simulate_error", False))
     )
 
     masked = mask_identifier(
-        str(patient_id) if patient_id is not None else (phone or booking_code)
+        str(patient_id)
+        if patient_id is not None
+        else (phone or booking_code)
     )
+
     try:
         appointments = find_patient_appointments(
             phone=phone,
@@ -411,30 +410,65 @@ def api_cancel_search():
             patient_id=patient_id,
             simulate_error=simulate_error,
         )
+
         current_app.logger.info(
             "Поиск записей для отмены (id=%s): найдено %d.",
             masked,
             len(appointments),
         )
-        return jsonify({"status": "ok", "appointments": appointments})
+
+        return jsonify({
+            "status": "ok",
+            "appointments": appointments,
+        })
+
     except ValidationError as exc:
-        return jsonify({"status": "error", "code": "validation_error", "message": str(exc)}), 400
+        current_app.logger.warning(
+            "Некорректные данные при поиске записей для отмены: %s",
+            exc,
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "validation_error",
+            "message": str(exc),
+        }), 400
+
     except AppointmentNotFoundError as exc:
-        current_app.logger.info("Записи для отмены не найдены (id=%s).", masked)
-        return jsonify({"status": "error", "code": "not_found", "message": str(exc)}), 404
+        current_app.logger.info(
+            "Записи для отмены не найдены (id=%s).",
+            masked,
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "not_found",
+            "message": str(exc),
+        }), 404
+
     except CancelServiceError as exc:
-        current_app.logger.error("Ошибка API при поиске записей: %s", exc)
-        return jsonify({"status": "error", "code": "api_error", "message": str(exc)}), 502
+        current_app.logger.error(
+            "Ошибка API при поиске записей: %s",
+            exc,
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "api_error",
+            "message": str(exc),
+        }), 502
 
 
 @main_bp.route("/api/cancel/confirm", methods=["POST"])
 def api_cancel_confirm():
     """JSON-endpoint подтверждения отмены конкретной записи."""
     payload = request.get_json(silent=True) or {}
+
     appointment_id = str(payload.get("appointment_id", ""))
     phone = str(payload.get("phone", ""))
     booking_code = str(payload.get("booking_code", ""))
     patient_id = payload.get("patient_id")
+
     simulate_error = (
         request.args.get("simulate_error", "0") == "1"
         or bool(payload.get("simulate_error", False))
@@ -448,35 +482,80 @@ def api_cancel_confirm():
             patient_id=patient_id,
             simulate_error=simulate_error,
         )
-        current_app.logger.info("Запись id=%s успешно отменена.", appointment_id)
-        return jsonify(
-            {
-                "status": "ok",
-                "message": "Запись успешно отменена.",
-                "appointment": cancelled,
-            }
+
+        current_app.logger.info(
+            "Запись успешно отменена."
         )
+
+        return jsonify({
+            "status": "ok",
+            "message": "Запись успешно отменена.",
+            "appointment": cancelled,
+        })
+
     except ValidationError as exc:
-        return jsonify({"status": "error", "code": "validation_error", "message": str(exc)}), 400
+        current_app.logger.warning(
+            "Некорректные данные при отмене записи: %s",
+            exc,
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "validation_error",
+            "message": str(exc),
+        }), 400
+
     except AppointmentForbiddenError as exc:
-        current_app.logger.warning("Попытка отмены чужой записи id=%s.", appointment_id)
-        return jsonify({"status": "error", "code": "forbidden", "message": str(exc)}), 403
+        current_app.logger.warning(
+            "Отклонена попытка отмены чужой записи."
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "forbidden",
+            "message": str(exc),
+        }), 403
+
     except AppointmentNotFoundError as exc:
-        return jsonify({"status": "error", "code": "not_found", "message": str(exc)}), 404
+        current_app.logger.warning(
+            "Попытка отменить несуществующую запись."
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "not_found",
+            "message": str(exc),
+        }), 404
+
     except AppointmentAlreadyCancelledError as exc:
-        return jsonify({"status": "error", "code": "already_cancelled", "message": str(exc)}), 409
+        current_app.logger.warning(
+            "Попытка повторно отменить уже отменённую запись."
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "already_cancelled",
+            "message": str(exc),
+        }), 409
+
     except CancelServiceError as exc:
-        current_app.logger.error("Ошибка API при отмене записи id=%s: %s", appointment_id, exc)
-        return jsonify({"status": "error", "code": "api_error", "message": str(exc)}), 502
+        current_app.logger.error(
+            "Ошибка API при отмене записи: %s",
+            exc,
+        )
+
+        return jsonify({
+            "status": "error",
+            "code": "api_error",
+            "message": str(exc),
+        }), 502
 
 
 @main_bp.route("/health")
 def health():
     """Технический endpoint проверки работоспособности сервиса."""
-    return jsonify(
-        {
-            "status": "ok",
-            "service": "infomat",
-            "stage": 5,
-        }
-    )
+    return jsonify({
+        "status": "ok",
+        "service": "infomat",
+        "stage": 5,
+    })
