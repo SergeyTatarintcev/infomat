@@ -1,0 +1,508 @@
+/* Отдельный файл стилей для страницы «Отменить запись» (Этап 5) */
+
+.cancel-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.cancel-topbar {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 20px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: var(--shadow-card);
+}
+
+.cancel-title-wrap {
+  flex: 1;
+}
+
+.cancel-title-wrap h1 {
+  margin: 0 0 4px;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.btn-back {
+  appearance: none;
+  text-decoration: none;
+  min-height: var(--touch-min);
+  padding: 0 22px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-back:hover,
+.btn-back:focus-visible {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+  outline: none;
+}
+
+.btn-back:active {
+  transform: scale(0.975);
+}
+
+.btn-demo-error {
+  appearance: none;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: var(--radius-btn);
+  border: 1px dashed var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-demo-error.is-active {
+  border-style: solid;
+  border-color: var(--status-danger);
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+/* Индикатор 3 шагов */
+.steps-indicator {
+  list-style: none;
+  margin: 0;
+  padding: 14px 22px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.step-pill {
+  min-height: var(--touch-min);
+  padding: 10px 16px;
+  border-radius: var(--radius-btn);
+  background: var(--bg-screen);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.step-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #DCE5F2;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+}
+
+.step-pill.is-active {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+}
+
+.step-pill.is-active .step-num {
+  background: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+.step-pill.is-done {
+  background: var(--status-success-bg);
+  color: #065F46;
+}
+
+.step-pill.is-done .step-num {
+  background: var(--status-success);
+  color: #FFFFFF;
+}
+
+/* Карточки состояний */
+.state-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 28px 32px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.state-card[hidden] {
+  display: none;
+}
+
+.state-card.is-error {
+  border-color: #FECDD3;
+  background: var(--status-danger-bg);
+}
+
+.state-card.is-success {
+  border-color: #A7F3D0;
+  background: var(--status-success-bg);
+}
+
+.state-icon {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  border-radius: var(--radius-btn);
+  color: #FFFFFF;
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.state-icon.is-error {
+  background: var(--status-danger);
+}
+
+.state-icon.is-success {
+  background: var(--status-success);
+}
+
+.state-content {
+  flex: 1;
+}
+
+.state-content h2 {
+  margin: 0 0 6px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.state-content p {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.spinner {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border: 4px solid #DCE7F9;
+  border-top-color: var(--brand-primary);
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Рабочая карточка */
+.workspace-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 28px 32px;
+  box-shadow: var(--shadow-card);
+}
+
+.workspace-card[hidden] {
+  display: none;
+}
+
+.card-section-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.step-badge {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.card-section-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* Переключатель способа поиска */
+.mode-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.mode-tab {
+  appearance: none;
+  min-height: var(--touch-min);
+  padding: 0 24px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mode-tab.is-active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+/* Поле ввода + сенсорная клавиатура */
+.search-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.input-label {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+
+.kiosk-input {
+  width: 100%;
+  min-height: 68px;
+  padding: 0 22px;
+  border-radius: var(--radius-btn);
+  border: 2px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  outline: none;
+}
+
+.kiosk-input:focus {
+  border-color: var(--brand-primary);
+  background: #FFFFFF;
+}
+
+.input-hint {
+  margin: 10px 0 22px;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+
+.btn-primary-lg,
+.btn-danger-lg,
+.btn-secondary-lg {
+  appearance: none;
+  text-decoration: none;
+  min-height: 64px;
+  padding: 0 28px;
+  border-radius: var(--radius-btn);
+  font-family: inherit;
+  font-size: 1.12rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.btn-primary-lg:active,
+.btn-danger-lg:active,
+.btn-secondary-lg:active {
+  transform: scale(0.975);
+}
+
+.btn-primary-lg {
+  border: none;
+  background: var(--brand-primary);
+  color: #FFFFFF;
+}
+
+.btn-primary-lg:hover {
+  background: var(--brand-primary-hover);
+}
+
+.btn-danger-lg {
+  border: none;
+  background: var(--status-danger);
+  color: #FFFFFF;
+}
+
+.btn-secondary-lg {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+}
+
+.btn-primary-lg:disabled,
+.btn-danger-lg:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Цифровая сенсорная клавиатура */
+.numpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.numpad-key {
+  appearance: none;
+  min-height: 62px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-screen);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.numpad-key:active {
+  transform: scale(0.96);
+  background: var(--brand-primary-soft);
+}
+
+.numpad-key.is-util {
+  font-size: 1.05rem;
+  color: var(--text-secondary);
+}
+
+/* Список найденных записей */
+.appointments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.appointment-card {
+  padding: 22px 26px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.appointment-card.is-cancelled {
+  background: #F8FAFC;
+  opacity: 0.78;
+}
+
+.apt-badges {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.apt-specialty {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-primary);
+}
+
+.apt-status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.apt-status.is-active {
+  background: var(--status-success-bg);
+  color: #065F46;
+}
+
+.apt-status.is-cancelled {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.apt-doctor {
+  font-size: 1.28rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.apt-meta {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Блок подтверждения отмены */
+.confirm-summary {
+  padding: 22px 26px;
+  border-radius: var(--radius-btn);
+  background: var(--status-danger-bg);
+  border: 1px solid #FECDD3;
+  margin-bottom: 24px;
+}
+
+.confirm-summary .apt-doctor {
+  margin-bottom: 8px;
+}
+
+.actions-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .search-layout {
+    grid-template-columns: 1fr;
+  }
+  .steps-indicator {
+    grid-template-columns: 1fr;
+  }
+  .cancel-topbar,
+  .appointment-card,
+  .state-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

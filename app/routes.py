@@ -8,6 +8,16 @@ from app.services.appointment_service import (
     validate_booking_input,
     verify_existing_booking,
 )
+from app.services.cancel_service import (
+    AppointmentAlreadyCancelledError,
+    AppointmentForbiddenError,
+    AppointmentNotFoundError,
+    CancelServiceError,
+    ValidationError,
+    cancel_patient_appointment,
+    find_patient_appointments,
+    mask_identifier,
+)
 from app.services.schedule_service import (
     ScheduleServiceError,
     get_doctor_schedule,
@@ -367,6 +377,99 @@ def api_doctor_schedule(doctor_id: str):
         ), 502
 
 
+@main_bp.route("/cancel")
+def cancel_page():
+    """Этап 5: Страница поиска и отмены записи."""
+    current_app.logger.info("Открыт раздел «Отменить запись» (/cancel).")
+    now = datetime.now()
+    return render_template(
+        "cancel.html",
+        current_time=now.strftime("%H:%M"),
+        current_date=now.strftime("%d.%m.%Y"),
+    )
+
+
+@main_bp.route("/api/cancel/search", methods=["POST"])
+def api_cancel_search():
+    """JSON-endpoint поиска записей пациента для отмены."""
+    payload = request.get_json(silent=True) or {}
+    phone = str(payload.get("phone", ""))
+    booking_code = str(payload.get("booking_code", ""))
+    patient_id = payload.get("patient_id")
+    simulate_error = (
+        request.args.get("simulate_error", "0") == "1"
+        or bool(payload.get("simulate_error", False))
+    )
+
+    masked = mask_identifier(
+        str(patient_id) if patient_id is not None else (phone or booking_code)
+    )
+    try:
+        appointments = find_patient_appointments(
+            phone=phone,
+            booking_code=booking_code,
+            patient_id=patient_id,
+            simulate_error=simulate_error,
+        )
+        current_app.logger.info(
+            "Поиск записей для отмены (id=%s): найдено %d.",
+            masked,
+            len(appointments),
+        )
+        return jsonify({"status": "ok", "appointments": appointments})
+    except ValidationError as exc:
+        return jsonify({"status": "error", "code": "validation_error", "message": str(exc)}), 400
+    except AppointmentNotFoundError as exc:
+        current_app.logger.info("Записи для отмены не найдены (id=%s).", masked)
+        return jsonify({"status": "error", "code": "not_found", "message": str(exc)}), 404
+    except CancelServiceError as exc:
+        current_app.logger.error("Ошибка API при поиске записей: %s", exc)
+        return jsonify({"status": "error", "code": "api_error", "message": str(exc)}), 502
+
+
+@main_bp.route("/api/cancel/confirm", methods=["POST"])
+def api_cancel_confirm():
+    """JSON-endpoint подтверждения отмены конкретной записи."""
+    payload = request.get_json(silent=True) or {}
+    appointment_id = str(payload.get("appointment_id", ""))
+    phone = str(payload.get("phone", ""))
+    booking_code = str(payload.get("booking_code", ""))
+    patient_id = payload.get("patient_id")
+    simulate_error = (
+        request.args.get("simulate_error", "0") == "1"
+        or bool(payload.get("simulate_error", False))
+    )
+
+    try:
+        cancelled = cancel_patient_appointment(
+            appointment_id=appointment_id,
+            phone=phone,
+            booking_code=booking_code,
+            patient_id=patient_id,
+            simulate_error=simulate_error,
+        )
+        current_app.logger.info("Запись id=%s успешно отменена.", appointment_id)
+        return jsonify(
+            {
+                "status": "ok",
+                "message": "Запись успешно отменена.",
+                "appointment": cancelled,
+            }
+        )
+    except ValidationError as exc:
+        return jsonify({"status": "error", "code": "validation_error", "message": str(exc)}), 400
+    except AppointmentForbiddenError as exc:
+        current_app.logger.warning("Попытка отмены чужой записи id=%s.", appointment_id)
+        return jsonify({"status": "error", "code": "forbidden", "message": str(exc)}), 403
+    except AppointmentNotFoundError as exc:
+        return jsonify({"status": "error", "code": "not_found", "message": str(exc)}), 404
+    except AppointmentAlreadyCancelledError as exc:
+        return jsonify({"status": "error", "code": "already_cancelled", "message": str(exc)}), 409
+    except CancelServiceError as exc:
+        current_app.logger.error("Ошибка API при отмене записи id=%s: %s", appointment_id, exc)
+        return jsonify({"status": "error", "code": "api_error", "message": str(exc)}), 502
+
+
 @main_bp.route("/health")
 def health():
     """Технический endpoint проверки работоспособности сервиса."""
@@ -374,6 +477,6 @@ def health():
         {
             "status": "ok",
             "service": "infomat",
-            "stage": 4,
+            "stage": 5,
         }
     )
