@@ -137,14 +137,24 @@
           <div class="api-error-body">
             <div class="api-error-title" id="booking-api-error-title">Не удалось оформить запись</div>
             <div class="api-error-text" id="booking-api-error-text"></div>
-            <a
-              href="{{ url_for('main.schedule') }}"
-              class="btn-choose-another"
-              id="btn-choose-another-slot"
-              hidden
-            >
-              Выбрать другое время
-            </a>
+            <div class="api-error-actions">
+              <button
+                type="button"
+                class="btn-verify-status"
+                id="btn-verify-booking"
+                hidden
+              >
+                Проверить статус записи
+              </button>
+              <a
+                href="{{ url_for('main.schedule') }}"
+                class="btn-choose-another"
+                id="btn-choose-another-slot"
+                hidden
+              >
+                Выбрать другое время
+              </a>
+            </div>
           </div>
         </div>
 
@@ -220,6 +230,7 @@
     const apiErrorBanner = document.getElementById("booking-api-error");
     const apiErrorTitle = document.getElementById("booking-api-error-title");
     const apiErrorText = document.getElementById("booking-api-error-text");
+    const verifyBookingBtn = document.getElementById("btn-verify-booking");
     const chooseAnotherBtn = document.getElementById("btn-choose-another-slot");
 
     const formContainer = document.getElementById("booking-form-container");
@@ -228,12 +239,18 @@
     const confirmedPatientEl = document.getElementById("confirmed-patient-id");
     const backBtn = document.getElementById("btn-back-schedule");
 
-    // Флаг защиты от многократного нажатия кнопки отправки
+    // Флаги защиты от дублирования запросов
     let isSubmitting = false;
     let isCompleted = false;
+    let isUncertainOutcome = false;
+    let lastRequestBody = null;
 
     function syncClearButton() {
-      clearInputBtn.hidden = patientInput.value.length === 0;
+      clearInputBtn.hidden =
+        patientInput.value.length === 0 ||
+        isSubmitting ||
+        isCompleted ||
+        isUncertainOutcome;
     }
 
     function showFieldError(message) {
@@ -281,10 +298,52 @@
       document.querySelectorAll(".numpad-key").forEach((keyBtn) => {
         keyBtn.disabled = active;
       });
+      syncClearButton();
+    }
+
+    function lockUncertainState(title, message) {
+      isSubmitting = false;
+      isUncertainOutcome = true;
+
+      submitBtn.disabled = true;
+      submitSpinner.hidden = true;
+      submitLabel.textContent = "Повторная отправка заблокирована";
+      patientInput.readOnly = true;
+
+      document.querySelectorAll(".numpad-key").forEach((keyBtn) => {
+        keyBtn.disabled = true;
+      });
+      syncClearButton();
+
+      apiErrorTitle.textContent = title;
+      apiErrorText.textContent = message;
+      chooseAnotherBtn.hidden = true;
+      verifyBookingBtn.hidden = false;
+      verifyBookingBtn.disabled = false;
+      verifyBookingBtn.textContent = "Проверить статус записи";
+      apiErrorBanner.hidden = false;
+    }
+
+    function showSuccessTicket(appointment, fallbackPatientId) {
+      isCompleted = true;
+      isSubmitting = false;
+      isUncertainOutcome = false;
+
+      confirmedIdEl.textContent = appointment.id || "—";
+      confirmedPatientEl.textContent = String(
+        appointment.patient_id || fallbackPatientId
+      );
+
+      formContainer.hidden = true;
+      if (backBtn) {
+        backBtn.hidden = true;
+      }
+      successCard.hidden = false;
     }
 
     // Фильтрация ввода с физической клавиатуры
     patientInput.addEventListener("input", () => {
+      if (isSubmitting || isCompleted || isUncertainOutcome) return;
       const digitsOnly = patientInput.value.replace(/\D+/g, "");
       if (patientInput.value !== digitsOnly) {
         patientInput.value = digitsOnly;
@@ -297,7 +356,7 @@
     });
 
     clearInputBtn.addEventListener("click", () => {
-      if (isSubmitting || isCompleted) return;
+      if (isSubmitting || isCompleted || isUncertainOutcome) return;
       patientInput.value = "";
       syncClearButton();
       clearFieldError();
@@ -308,7 +367,7 @@
     // Обработка нажатий сенсорной цифровой клавиатуры
     document.querySelectorAll(".numpad-key").forEach((key) => {
       key.addEventListener("click", () => {
-        if (isSubmitting || isCompleted) return;
+        if (isSubmitting || isCompleted || isUncertainOutcome) return;
 
         const digit = key.getAttribute("data-digit");
         const action = key.getAttribute("data-action");
@@ -329,16 +388,69 @@
       });
     });
 
+    // Предварительная проверка статуса записи после обрыва соединения
+    verifyBookingBtn.addEventListener("click", async () => {
+      if (!lastRequestBody || isCompleted) return;
+
+      verifyBookingBtn.disabled = true;
+      verifyBookingBtn.textContent = "Проверяем статус…";
+
+      try {
+        const response = await fetch("/api/appointments/check", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify(lastRequestBody),
+        });
+
+        const payload = await response.json();
+
+        if (!response.ok || payload.status !== "ok") {
+          apiErrorTitle.textContent = "Не удалось проверить статус записи";
+          apiErrorText.textContent =
+            payload.message ||
+            "Связь с медицинской системой ещё не восстановлена. Повторная отправка остаётся заблокированной.";
+          verifyBookingBtn.disabled = false;
+          verifyBookingBtn.textContent = "Проверить статус записи";
+          return;
+        }
+
+        if (payload.found && payload.appointment) {
+          showSuccessTicket(payload.appointment, lastRequestBody.patient_id);
+          return;
+        }
+
+        // Медицинское API подтвердило отсутствие записи — разблокируем повторную отправку
+        isUncertainOutcome = false;
+        verifyBookingBtn.hidden = true;
+        setSubmittingState(false);
+
+        apiErrorTitle.textContent = "Запись не была создана";
+        apiErrorText.textContent =
+          payload.message ||
+          "Проверка подтвердила, что талон не оформлен. Теперь можно безопасно повторить отправку.";
+      } catch (err) {
+        apiErrorTitle.textContent = "Нет связи с сервером терминала";
+        apiErrorText.textContent =
+          "Проверка статуса не удалась из-за отсутствия соединения. Повторная отправка остаётся заблокированной.";
+        verifyBookingBtn.disabled = false;
+        verifyBookingBtn.textContent = "Проверить статус записи";
+      }
+    });
+
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
 
-      // Защита от повторного/многократного нажатия кнопки
-      if (isSubmitting || isCompleted) {
+      // Защита от повторного/многократного нажатия и отправки при неопределённом исходе
+      if (isSubmitting || isCompleted || isUncertainOutcome) {
         return;
       }
 
       apiErrorBanner.hidden = true;
       chooseAnotherBtn.hidden = true;
+      verifyBookingBtn.hidden = true;
 
       const patientId = validatePatientId();
       if (patientId === null) {
@@ -355,6 +467,7 @@
         date: document.getElementById("field-date-iso").value,
         time: document.getElementById("field-slot-time").value,
       };
+      lastRequestBody = requestBody;
 
       try {
         const response = await fetch("/api/appointments", {
@@ -366,48 +479,45 @@
           body: JSON.stringify(requestBody),
         });
 
-        const payload = await response.json();
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (parseErr) {
+          // Ответ от сервера оборвался при передаче — исход операции неизвестен
+          lockUncertainState(
+            "Требуется проверка статуса записи",
+            "Ответ от сервера терминала получен не полностью. Повторная отправка заблокирована до проверки результата операции."
+          );
+          return;
+        }
 
         if (!response.ok || payload.status !== "ok") {
-          apiErrorTitle.textContent = payload.outcome_unknown
-            ? "Требуется проверка статуса записи"
-            : "Не удалось оформить запись";
+          if (payload.outcome_unknown) {
+            lockUncertainState(
+              "Требуется проверка статуса записи",
+              payload.message ||
+                "Связь с медицинской системой прервалась. Повторная отправка заблокирована до проверки результата операции."
+            );
+            return;
+          }
+
+          apiErrorTitle.textContent = "Не удалось оформить запись";
           apiErrorText.textContent =
             payload.message || "Произошла ошибка при обращении к медицинской системе.";
           chooseAnotherBtn.hidden = !Boolean(payload.slot_conflict);
           apiErrorBanner.hidden = false;
-
-          // При неопределённом исходе (outcome_unknown) блокируем повторную отправку того же слота
-          if (payload.outcome_unknown) {
-            isCompleted = true;
-            submitBtn.disabled = true;
-            submitSpinner.hidden = true;
-            submitLabel.textContent = "Повторная отправка заблокирована";
-          } else {
-            setSubmittingState(false);
-          }
+          setSubmittingState(false);
           return;
         }
 
         // Успешное оформление записи
-        isCompleted = true;
-        isSubmitting = false;
-
-        const appt = payload.appointment || {};
-        confirmedIdEl.textContent = appt.id || "—";
-        confirmedPatientEl.textContent = String(appt.patient_id || patientId);
-
-        formContainer.hidden = true;
-        if (backBtn) {
-          backBtn.hidden = true;
-        }
-        successCard.hidden = false;
+        showSuccessTicket(payload.appointment || {}, patientId);
       } catch (err) {
-        apiErrorTitle.textContent = "Ошибка соединения";
-        apiErrorText.textContent =
-          "Не удалось связаться с сервером терминала. Проверьте соединение и повторите попытку.";
-        apiErrorBanner.hidden = false;
-        setSubmittingState(false);
+        // При обрыве соединения между браузером и Flask блокируем повторную отправку без проверки результата
+        lockUncertainState(
+          "Соединение с сервером прервано",
+          "Запрос мог успеть дойти до медицинской системы. Повторная отправка заблокирована — нажмите «Проверить статус записи» или обратитесь в регистратуру."
+        );
       }
     });
   })();

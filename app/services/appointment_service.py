@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
-from uuid import uuid4
 
 from api_client import APIClient, APIError
 from app.services.schedule_service import ScheduleServiceError, get_doctor_schedule
@@ -116,16 +115,6 @@ def _verify_slot_matches_selection(payload: BookingPayload) -> None:
             slot_conflict=True,
         )
 
-    if Config.SCHEDULE_SOURCE == "mock":
-        available_times = doctor.get("slots_by_date", {}).get(payload.date_iso, [])
-        if payload.time_str not in available_times:
-            raise AppointmentBookingError(
-                "Выбранное время не соответствует расписанию врача на указанную дату.",
-                status_code=400,
-                slot_conflict=True,
-            )
-        return
-
     day_slots = doctor.get("slot_details_by_date", {}).get(payload.date_iso, [])
     matched_slot = next(
         (
@@ -146,13 +135,62 @@ def _verify_slot_matches_selection(payload: BookingPayload) -> None:
         )
 
 
+def _matches_booking_payload(item: Dict[str, Any], payload: BookingPayload) -> bool:
+    """Проверяет полное совпадение всех полей записи из API с параметрами заявки."""
+    if not isinstance(item, dict):
+        return False
+
+    if payload.slot_id is None:
+        return False
+
+    item_patient_id = item.get("patient_id")
+    item_slot_id = item.get("slot_id")
+    item_doctor_id = item.get("doctor_id")
+    item_date = item.get("date")
+    item_time = item.get("time")
+    item_status = item.get("status")
+
+    if type(item_patient_id) is not int or item_patient_id != payload.patient_id:
+        return False
+
+    if type(item_slot_id) is not int or item_slot_id != payload.slot_id:
+        return False
+
+    if (
+        item_doctor_id is None
+        or isinstance(item_doctor_id, bool)
+        or not payload.doctor_id
+        or str(item_doctor_id).strip() != payload.doctor_id
+    ):
+        return False
+
+    if (
+        not isinstance(item_date, str)
+        or not payload.date_iso
+        or item_date.strip() != payload.date_iso
+    ):
+        return False
+
+    if (
+        not isinstance(item_time, str)
+        or not payload.time_str
+        or item_time.strip() != payload.time_str
+    ):
+        return False
+
+    if item_status != "active":
+        return False
+
+    return True
+
+
 def _recover_uncertain_booking(
     api: APIClient,
     payload: BookingPayload,
 ) -> Optional[Dict[str, Any]]:
     """
     Проверяет через поиск записей пациента, не была ли запись уже создана
-    для указанного slot_id (при таймауте или повторной отправке запроса).
+    с полным соответствием параметров: patient_id, slot_id, doctor_id, date, time и status.
     """
     try:
         active_appointments = api.search_appointments(payload.patient_id)
@@ -160,14 +198,40 @@ def _recover_uncertain_booking(
         return None
 
     for item in active_appointments:
-        if payload.slot_id is not None and item.get("slot_id") == payload.slot_id:
+        if _matches_booking_payload(item, payload):
             return item
-        if (
-            payload.doctor_id
-            and str(item.get("doctor_id")) == payload.doctor_id
-            and item.get("date") == payload.date_iso
-            and item.get("time") == payload.time_str
-        ):
+
+    return None
+
+
+def verify_existing_booking(payload: BookingPayload) -> Optional[Dict[str, Any]]:
+    """
+    Выполняет предварительную проверку результата операции записи в медицинском API
+    перед разрешением повторной отправки (например, после обрыва связи браузер–Flask).
+    """
+    if Config.SCHEDULE_SOURCE != "api":
+        raise AppointmentBookingError(
+            "Для проверки записи в конфигурации должен быть включён режим SCHEDULE_SOURCE=api."
+        )
+
+    try:
+        api = APIClient()
+    except APIError as exc:
+        raise AppointmentBookingError(str(exc)) from None
+
+    try:
+        active_appointments = api.search_appointments(payload.patient_id)
+    except APIError as exc:
+        raise AppointmentBookingError(
+            "Не удалось проверить статус записи в медицинской системе. "
+            "Повторите проверку или обратитесь в регистратуру.",
+            status_code=exc.status_code,
+            outcome_unknown=True,
+        ) from None
+
+    for item in active_appointments:
+        if _matches_booking_payload(item, payload):
+            item["source"] = "api"
             return item
 
     return None
@@ -208,8 +272,7 @@ def _map_api_error(error: APIError) -> AppointmentBookingError:
     if error.outcome_unknown and error.status_code is None:
         return AppointmentBookingError(
             "Связь с медицинской системой прервалась при отправке заявки. "
-            "Не оформляйте запись повторно — проверьте наличие талона в разделе "
-            "«Отменить запись» или обратитесь в регистратуру.",
+            "Повторная отправка заблокирована до проверки результата операции.",
             outcome_unknown=True,
         )
 
@@ -221,7 +284,9 @@ def _map_api_error(error: APIError) -> AppointmentBookingError:
 
 
 def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
-    """Оформляет запись пациента на выбранный слот через общий Mock API / МИС."""
+    """
+    Оформляет запись пациента на выбранный слот через внешний API.
+    """
     if Config.SCHEDULE_SOURCE != "api":
         raise AppointmentBookingError(
             "Для записи на приём в конфигурации должен быть включён режим SCHEDULE_SOURCE=api."
@@ -238,11 +303,13 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
     except APIError as exc:
         raise AppointmentBookingError(str(exc)) from None
 
+    # 1. Предварительно проверяем, не была ли запись уже создана по всем параметрам
     existing = _recover_uncertain_booking(api, payload)
     if existing is not None:
         existing["source"] = "api"
         return existing
 
+    # 2. Проверяем на стороне сервера, что slot_id соответствует врачу, дате и времени
     _verify_slot_matches_selection(payload)
 
     try:
@@ -251,11 +318,8 @@ def book_patient_appointment(payload: BookingPayload) -> Dict[str, Any]:
             slot_id=payload.slot_id,
         )
 
-        if (
-            str(appointment.get("doctor_id")) != payload.doctor_id
-            or appointment.get("date") != payload.date_iso
-            or appointment.get("time") != payload.time_str
-        ):
+        # 3. Контрольная сверка параметров созданной записи, вернувшейся из МИС
+        if not _matches_booking_payload(appointment, payload):
             raise AppointmentBookingError(
                 "Параметры оформленного в МИС талона не совпали с выбранным приёмом.",
                 status_code=502,
