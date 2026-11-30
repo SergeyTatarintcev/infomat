@@ -17,7 +17,7 @@
 
     <div class="cancel-title-wrap">
       <h1 id="cancel-page-title">Отмена записи</h1>
-      <p class="screen-subtitle">Найдите свою запись по ID пациента или номеру талона (ID записи)</p>
+      <p class="screen-subtitle">Введите ID пациента для поиска и отмены активных записей</p>
     </div>
 
     <button
@@ -73,30 +73,34 @@
       <h2>Идентификация пациента</h2>
     </div>
 
-    <div class="mode-tabs" role="tablist">
-      <button type="button" class="mode-tab is-active" id="tab-patient" data-mode="patient_id">
-        По ID пациента
-      </button>
-      <button type="button" class="mode-tab" id="tab-code" data-mode="code">
-        По номеру талона (ID записи)
-      </button>
-    </div>
-
     <div class="search-layout">
       <div>
-        <label class="input-label" for="cancel-input" id="input-label">
-          Введите ID пациента
+        <label class="input-label" for="cancel-patient-input">
+          ID пациента
         </label>
         <input
           type="text"
-          id="cancel-input"
+          id="cancel-patient-input"
           class="kiosk-input tabular-nums"
-          placeholder="1111"
+          placeholder="1001"
           autocomplete="off"
           inputmode="numeric"
         >
+
+        <label class="input-label" for="cancel-ticket-input" style="margin-top: 16px;">
+          Номер талона (необязательно)
+        </label>
+        <input
+          type="text"
+          id="cancel-ticket-input"
+          class="kiosk-input tabular-nums"
+          placeholder="100000"
+          autocomplete="off"
+          inputmode="numeric"
+        >
+
         <p class="input-hint" id="input-hint">
-          Для теста: ID пациента <strong>1</strong> или ID записи <strong>apt-1001</strong>
+          Для теста: ID пациента <strong>1001</strong>, номер талона <strong>100000</strong>
         </p>
 
         <div class="actions-row">
@@ -177,8 +181,11 @@
 {% block scripts %}
 <script>
   (function () {
+    const patientInputEl = document.getElementById("cancel-patient-input");
+    const ticketInputEl = document.getElementById("cancel-ticket-input");
+
     const state = {
-      mode: "patient_id", // "patient_id" | "code"
+      activeInput: patientInputEl,
       simulateError: false,
       lastPatientId: null,
       lastCode: "",
@@ -186,10 +193,6 @@
       isSubmitting: false,
     };
 
-    const inputEl = document.getElementById("cancel-input");
-    const labelEl = document.getElementById("input-label");
-    const tabPatient = document.getElementById("tab-patient");
-    const tabCode = document.getElementById("tab-code");
     const btnSearch = document.getElementById("btn-search");
     const demoErrorBtn = document.getElementById("toggle-error-demo");
 
@@ -229,38 +232,25 @@
       errorBox.hidden = true;
     }
 
-    function switchMode(mode) {
-      state.mode = mode;
-      tabPatient.classList.toggle("is-active", mode === "patient_id");
-      tabCode.classList.toggle("is-active", mode === "code");
-      inputEl.value = "";
-      if (mode === "patient_id") {
-        labelEl.textContent = "Введите ID пациента";
-        inputEl.placeholder = "1111";
-        inputEl.setAttribute("inputmode", "numeric");
-      } else {
-        labelEl.textContent = "Введите номер талона (ID записи)";
-        inputEl.placeholder = "100000";
-        inputEl.setAttribute("inputmode", "numeric");
-      }
-      hideError();
-      inputEl.focus();
-    }
+    patientInputEl.addEventListener("focus", () => {
+      state.activeInput = patientInputEl;
+    });
+    ticketInputEl.addEventListener("focus", () => {
+      state.activeInput = ticketInputEl;
+    });
 
-    tabPatient.addEventListener("click", () => switchMode("patient_id"));
-    tabCode.addEventListener("click", () => switchMode("code"));
-
-    // Сенсорная клавиатура
+    // Сенсорная клавиатура печатает в активное поле
     document.getElementById("numpad").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-key]");
       if (!btn) return;
+      const target = state.activeInput || patientInputEl;
       const key = btn.getAttribute("data-key");
       if (key === "clear") {
-        inputEl.value = "";
+        target.value = "";
       } else if (key === "backspace") {
-        inputEl.value = inputEl.value.slice(0, -1);
-      } else if (inputEl.value.length < 64) {
-        inputEl.value += key;
+        target.value = target.value.slice(0, -1);
+      } else if (target.value.length < 32) {
+        target.value += key;
       }
       hideError();
     });
@@ -277,10 +267,18 @@
       if (state.isSubmitting) return;
       hideError();
 
-      const value = inputEl.value.trim();
+      const patientId = patientInputEl.value.trim();
+      const ticketCode = ticketInputEl.value.trim();
+
+      if (!patientId) {
+        showError("Введите ID пациента.");
+        patientInputEl.focus();
+        return;
+      }
+
       const body = {
-        patient_id: state.mode === "patient_id" ? value : null,
-        booking_code: state.mode === "code" ? value : "",
+        patient_id: patientId,
+        booking_code: ticketCode,
         simulate_error: state.simulateError,
       };
 
@@ -332,7 +330,7 @@
             </div>
             <div class="apt-doctor">${apt.doctor_name}</div>
             <div class="apt-meta tabular-nums">
-              Дата: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet} • ID: ${apt.id}
+              Дата: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet} • Талон: ${apt.id}
             </div>
           </div>
           <div>
@@ -362,7 +360,7 @@
         <div class="apt-specialty">${apt.specialty_name}</div>
         <div class="apt-doctor">${apt.doctor_name}</div>
         <div class="apt-meta tabular-nums">
-          Дата приёма: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet}
+          Дата приёма: <strong>${apt.date}</strong> • Время: <strong>${apt.time}</strong> • ${apt.cabinet} • Талон: ${apt.id}
         </div>
       `;
       stepSearchCard.hidden = true;
@@ -424,7 +422,9 @@
     btnNewSearch.addEventListener("click", () => {
       hideError();
       state.selectedAppointment = null;
-      inputEl.value = "";
+      patientInputEl.value = "";
+      ticketInputEl.value = "";
+      state.activeInput = patientInputEl;
       stepResultCard.hidden = true;
       resultsCard.hidden = true;
       stepSearchCard.hidden = false;
@@ -432,8 +432,10 @@
     });
 
     btnSearch.addEventListener("click", searchAppointments);
-    inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") searchAppointments();
+    [patientInputEl, ticketInputEl].forEach((el) => {
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") searchAppointments();
+      });
     });
   })();
 </script>
