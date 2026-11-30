@@ -1,4 +1,3 @@
-
 from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, render_template, request
@@ -189,6 +188,7 @@ def api_doctor_schedule(doctor_id: str):
             }
         ), 502
 
+
 @main_bp.route("/cancel")
 def cancel_page():
     """Этап 5: Страница поиска и отмены записи."""
@@ -207,16 +207,20 @@ def api_cancel_search():
     payload = request.get_json(silent=True) or {}
     phone = str(payload.get("phone", ""))
     booking_code = str(payload.get("booking_code", ""))
+    patient_id = payload.get("patient_id")
     simulate_error = (
         request.args.get("simulate_error", "0") == "1"
         or bool(payload.get("simulate_error", False))
     )
 
-    masked = mask_identifier(phone or booking_code)
+    masked = mask_identifier(
+        str(patient_id) if patient_id is not None else (phone or booking_code)
+    )
     try:
         appointments = find_patient_appointments(
             phone=phone,
             booking_code=booking_code,
+            patient_id=patient_id,
             simulate_error=simulate_error,
         )
         current_app.logger.info(
@@ -242,6 +246,7 @@ def api_cancel_confirm():
     appointment_id = str(payload.get("appointment_id", ""))
     phone = str(payload.get("phone", ""))
     booking_code = str(payload.get("booking_code", ""))
+    patient_id = payload.get("patient_id")
     simulate_error = (
         request.args.get("simulate_error", "0") == "1"
         or bool(payload.get("simulate_error", False))
@@ -252,6 +257,7 @@ def api_cancel_confirm():
             appointment_id=appointment_id,
             phone=phone,
             booking_code=booking_code,
+            patient_id=patient_id,
             simulate_error=simulate_error,
         )
         current_app.logger.info("Запись id=%s успешно отменена.", appointment_id)
@@ -274,6 +280,8 @@ def api_cancel_confirm():
     except CancelServiceError as exc:
         current_app.logger.error("Ошибка API при отмене записи id=%s: %s", appointment_id, exc)
         return jsonify({"status": "error", "code": "api_error", "message": str(exc)}), 502
+
+
 @main_bp.route("/health")
 def health():
     """Технический endpoint проверки работоспособности сервиса."""
@@ -281,6 +289,6 @@ def health():
         {
             "status": "ok",
             "service": "infomat",
-            "stage": 3,
+            "stage": 5,
         }
     )
